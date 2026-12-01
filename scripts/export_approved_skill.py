@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Stage one approved public skill from a pinned Workstation Kit Git blob."""
 import argparse
 import hashlib
@@ -9,8 +8,7 @@ import tempfile
 from pathlib import Path
 
 import yaml
-
-from generate import render_skill_page
+from generate import install_block, render_skill_page
 
 ROOT = Path(__file__).resolve().parent.parent
 MANIFEST = ROOT / "publishing" / "public-skills.json"
@@ -42,7 +40,9 @@ def approved_entry(slug, manifest):
     if not re.fullmatch(r"[a-z][a-z0-9-]{0,63}", slug) or slug not in entries:
         raise ValueError("skill is not approved for public source")
     entry = entries[slug]
-    if not isinstance(entry, dict) or set(entry) != ENTRY_FIELDS:
+    if not isinstance(entry, dict):
+        raise TypeError("publication entry must be an object")
+    if set(entry) != ENTRY_FIELDS:
         raise ValueError("invalid publication entry")
     if (
         entry["visibility"] != "public-source"
@@ -96,10 +96,15 @@ def stage(slug, repo, out, manifest=MANIFEST):
     if not isinstance(description, str) or not description.strip():
         raise ValueError("approved skill needs a description")
     rendered = render_skill_page(slug, description, text, entry["category"], False, None)
-    marker = "    <h2>Full source</h2>"
-    if rendered.count(marker) != 1:
-        raise ValueError("publication template does not expose the source section")
-    rendered = rendered.replace(marker, marker + '\n    <p><a href="./SKILL.md">Open raw SKILL.md</a></p>', 1)
+    legacy_install = install_block(slug, text)
+    if rendered.count(legacy_install) != 1:
+        raise ValueError("publication template does not expose the install section")
+    project_install = (
+        '<div class="install"><p><a href="./SKILL.md">Open raw SKILL.md</a>'
+        f' and save it as <code>.claude/skills/{slug}/SKILL.md</code> in your project.'
+        f' Then run <code>/{slug}</code> in Claude Code.</p></div>'
+    )
+    rendered = rendered.replace(legacy_install, project_install, 1)
     if out.exists() or out.is_symlink():
         raise ValueError("staging output already exists")
     with tempfile.TemporaryDirectory(prefix=".public-skill-", dir=out.parent) as temp:
@@ -121,7 +126,7 @@ def main():
     args = parser.parse_args()
     try:
         stage(args.slug, args.workstation_kit, args.out)
-    except (OSError, ValueError, subprocess.TimeoutExpired, yaml.YAMLError) as exc:
+    except (OSError, TypeError, ValueError, subprocess.TimeoutExpired, yaml.YAMLError) as exc:
         parser.exit(1, f"Export refused: {exc}\n")
     print(f"Staged one approved skill: {args.slug}")
 
