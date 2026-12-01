@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "entries": {
+    "elicit": {
+      "visibility": "public-source",
+      "source_commit": "df1d8945e753ba60b1b295bb8e2d769382841543",
+      "source_path": "skills/elicit/SKILL.md",
+      "sha256": "10a0145a3b2546205067525ce5581c326fedd34752cb6f7039fe54f0ac0025c9",
+      "category": "Agent Workflow"
+    }
+  }
+}
