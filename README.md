@@ -38,6 +38,30 @@ generator lists every malformed path and its error on stderr and exits non-zero 
 writing the catalog index. There is no skip-and-continue mode; fix or remove the source
 and re-run. Tests: `python3 -m unittest discover -s scripts -p 'test_*.py'`.
 
+## Build and test (CI command)
+
+CI runs one command on pull requests into `dev` and on pushes to `dev`
+(`.github/workflows/ci.yml`, job `tier1`), from the repo root:
+
+```sh
+bash scripts/ci-check.sh
+```
+
+CI uses Python 3.12 (`actions/setup-python`, `python-version: "3.12"`) with
+`pyyaml==6.0.3`. Locally, the script runs `python3` from `PATH` unless `PYTHON` is set.
+
+`scripts/ci-check.sh` runs, in order:
+
+1. Unit tests: `python3 -m unittest discover -s scripts -p 'test_*.py'`.
+2. An offline generator build into `build/ci-site`. It copies `scripts/` to
+   `build/ci-scripts`, replaces `categories.json` with `scripts/fixtures/categories.json`,
+   and reads `scripts/fixtures/skills`. It does not read `~/.claude/skills` or touch `site/`.
+3. Output assertions: `index.html`, `fixture-skill/index.html` and `assets/style.css`
+   must exist and be non-empty, and the catalog must list `fixture-skill`.
+
+`tests/test_generate.py` is a pytest file (it imports `pytest`). CI does not run it:
+`ci.yml` installs only `pyyaml`, and `ci-check.sh` discovers tests only under `scripts/`.
+
 ## Adding a skill
 
 Add/edit the `SKILL.md` under `~/.claude/skills/`, then add an entry to
