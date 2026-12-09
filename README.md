@@ -44,3 +44,24 @@ Add/edit the `SKILL.md` under `~/.claude/skills/`, then add an entry to
 `scripts/categories.json` — **required**, or the skill is held back and not
 published at all — and (if it references internal infrastructure) an entry in
 `scripts/redacted.json`. Re-run the generator and redeploy.
+
+## Explicit public-source exports
+
+Category and internal install review are not public-source approval. An
+approved raw export has exactly one entry in
+[`publishing/public-skills.json`](publishing/public-skills.json) identifying
+the immutable Workstation Kit commit, exact regular file, and SHA-256 digest.
+Only a reviewed publication update advances that pin. The working tree and
+other installed skills are never read by this command:
+
+```sh
+python3 scripts/export_approved_skill.py elicit \
+  --workstation-kit /path/to/workstation-kit \
+  --out /path/to/new-staging-directory/elicit
+```
+
+This produces only `elicit/index.html` and byte-identical `elicit/SKILL.md`.
+Use a new directory outside the serving root. Validate the staged output
+before the separately controlled static publish, and keep any existing site
+and legacy generator output unchanged. This pilot does not publish other
+public-source or summary-only entries.
