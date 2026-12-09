@@ -26,9 +26,11 @@ def parse_skill_md(path):
     text = path.read_text()
     if not text.startswith("---"):
         raise ValueError(f"{path} has no frontmatter")
-    _, fm_text, body = text.split("---", 2)
+    _, fm_text, _body = text.split("---", 2)
     fm = yaml.safe_load(fm_text)
-    return fm["name"], fm.get("description", "").strip(), body.strip()
+    # Return the full file text, frontmatter included: it feeds the copy block,
+    # and a SKILL.md pasted without its frontmatter is not a loadable skill.
+    return fm["name"], fm.get("description", "").strip(), text
 
 
 def esc(s):

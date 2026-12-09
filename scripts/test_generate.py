@@ -1,4 +1,5 @@
-"""Tests for scripts/generate.py malformed-source handling (issue #3).
+"""Tests for scripts/generate.py malformed-source handling (issue #3) and
+copy-block frontmatter retention (issue #23).
 
 Run: python3 -m unittest discover -s scripts -p 'test_*.py'
 """
@@ -118,6 +119,36 @@ class MalformedSourceTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertTrue((self.out / "good-skill" / "index.html").exists())
+
+    def test_copy_block_keeps_skill_frontmatter(self):
+        self.add_skill("good-skill", VALID_SKILL)
+        cats_path = self.script_dir / "categories.json"
+        cats = json.loads(cats_path.read_text())
+        cats["good-skill"] = "Dev Tools"
+        cats_path.write_text(json.dumps(cats))
+
+        result = self.run_generator()
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        page = (self.out / "good-skill" / "index.html").read_text()
+        self.assertIn(
+            "<pre>---\nname: good-skill\ndescription: A well-formed fixture skill.\n---\n# Good skill\n",
+            page,
+        )
+
+
+class CommittedStraightenTheRoadPageTests(unittest.TestCase):
+    """The published copy block must start with the real SKILL.md frontmatter."""
+
+    PAGE = SCRIPT_DIR.parent / "site" / "straighten-the-road" / "index.html"
+
+    def test_copy_block_begins_with_frontmatter(self):
+        page = self.PAGE.read_text()
+        self.assertIn(
+            "<pre>---\nname: straighten-the-road\ndescription: &quot;Prep repos across ~/projects",
+            page,
+        )
+        self.assertIn("\n---\n\n# Straighten the Road\n", page)
 
 
 if __name__ == "__main__":

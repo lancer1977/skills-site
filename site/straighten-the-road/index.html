@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>straighten-the-road — Polyhydra Skills</title>
-<meta name="description" content="Prep a portfolio of repos across ~/projects for a multi-day unattended coding-agent burn (Codex or otherwise) — narrow scope to the repos actually in play, clear local/PR/branch turbulence, and make s">
+<meta name="description" content="Prep repos across ~/projects for a multi-day unattended agent burn: narrow to repos in play, clear local, PR and branch turbulence, and make sure each has queued work. Use on &quot;straighten the road&quot;, &quot;g">
 <link rel="stylesheet" href="/assets/style.css">
 </head>
 <body>
@@ -12,7 +12,7 @@
 
   <p class="eyebrow"><a href="/">Polyhydra Skills</a> &nbsp;/&nbsp; GitHub &amp; Delivery</p>
   <h1>straighten-the-road</h1>
-  <p class="tagline">Prep a portfolio of repos across ~/projects for a multi-day unattended coding-agent burn (Codex or otherwise) — narrow scope to the repos actually in play, clear local/PR/branch turbulence, and make sure every in-scope repo has queued work. Use when the user says &quot;straighten the road&quot;, &quot;get ready for the burn&quot;, &quot;clear the runway&quot;, wants repos &quot;in good shape&quot; before a multi-day agent session, or asks what&#x27;s blocking a clean unattended run across their portfolio.</p>
+  <p class="tagline">Prep repos across ~/projects for a multi-day unattended agent burn: narrow to repos in play, clear local, PR and branch turbulence, and make sure each has queued work. Use on &quot;straighten the road&quot;, &quot;get ready for the burn&quot;, &quot;clear the runway&quot;, or what blocks a clean unattended run.</p>
   <div class="badges"><span class="badge">GitHub &amp; Delivery</span></div>
   <hr class="rule" />
 
@@ -28,7 +28,12 @@ EOF</pre>
     <h2>Full source</h2>
     <details>
       <summary>SKILL.md — copy everything inside</summary>
-      <pre># Straighten the Road
+      <pre>---
+name: straighten-the-road
+description: &quot;Prep repos across ~/projects for a multi-day unattended agent burn: narrow to repos in play, clear local, PR and branch turbulence, and make sure each has queued work. Use on \&quot;straighten the road\&quot;, \&quot;get ready for the burn\&quot;, \&quot;clear the runway\&quot;, or what blocks a clean unattended run.&quot;
+---
+
+# Straighten the Road
 
 Prep work before a long unattended coding-agent run (a multi-day Codex credit
 burn, a haiku-storm sweep, or any stretch where agents work without a human
@@ -75,9 +80,13 @@ all of them by default.
 
 For each repo in the final scope, gather: default branch, whether `dev`
 exists, open PRs (draft/mergeable/updated_at/title), open issue count. Do
-this with a small parallel `gh api` sweep rather than one call per fact —
-see codeburn&#x27;s pattern for spawning workers, or just `xargs -P 10` over a
-slug list for a read-only sweep this size.
+this SourceHub first with repository-scoped work-item/PR facts and verified
+freshness, query time, returned counts and completeness. Use the existing
+`kanbanbrain gh --` budgeted fallback for missing facts; keep the sweep bounded
+to the selected slug list. Account for pagination before reporting complete
+counts. Stale, failed, denied or incomplete evidence is unknown, not a clean
+portfolio or an empty backlog. Cache summaries do not replace exact branch or
+current-head check evidence.
 
 **Gotcha — branch-existence false positive:** `GET
 /repos/{owner}/{repo}/git/refs/heads/{branch}` does **prefix matching**, not
@@ -119,30 +128,25 @@ vanishes or executes as garbage commands. Either write the file via the
 `Write`/`Edit` tools directly (no shell involved), or use a single-quoted
 heredoc (`&lt;&lt;&#x27;EOF&#x27;`) which suppresses all shell expansion.
 
-**Gotcha — GitKraken PR creation on org repos:** `pull_request_create`
-fails on repos under an org (e.g. `Polyhydra-Games/*`) with a generic MCP
-error. Fall back to `gh api repos/{owner}/{repo}/pulls -f title=... -f
-body=... -f head=... -f base=... -F draft=true` — **not** `gh pr create`,
-which this user&#x27;s `gitkraken-hooks` plugin hard-denies over Bash regardless
-of org. The REST endpoint doesn&#x27;t match that string and isn&#x27;t blocked.
+**Transport and approval controls:** An unsupported transport or capability may
+use another supported transport only with the existing target authority and controls.
+A host or approval denial is different: stop and use the approved escalation path.
+Do not route around a denial through another endpoint, spelling, or individual calls.
 
 ## 3. Mechanical fixes (low-risk, confirm the class of action once)
 
-Once the user says &quot;do it&quot; for a category, execute the whole category — but
-each individual mutating call as a **separate direct tool call**, not a
-`for` loop in one Bash invocation. A batch loop that merges/creates
-many things in a single script is more likely to get blocked by the auto
-mode classifier than the same actions issued one at a time; if blocked,
-retry as individual calls before escalating to the user.
+Once the user says &quot;do it&quot; for a category, execute only actions covered by that
+authority and all applicable host and approval controls. Stop on a denial and
+use the approved escalation path.
 
 - **Missing `dev` branches**: create off the tip of each repo&#x27;s existing
-  default branch via `gh api repos/{slug}/git/refs -f ref=refs/heads/dev -f
+  default branch via `gh api --method POST repos/{slug}/git/refs -f ref=refs/heads/dev -f
   sha=&lt;default-branch-tip-sha&gt;`. Skip repos that already have an equivalent
   differently-named integration branch (e.g. `develop`) rather than
   creating a confusing duplicate.
 - **Safe automated/bot PRs** (dependency bumps, scheduled sync workflows,
   etc.): check `mergeable_state` and actual CI check-runs
-  (`gh api repos/{slug}/commits/{sha}/check-runs`) before merging — draft
+  (`kanbanbrain gh -- api repos/{slug}/commits/{sha}/check-runs`) before merging — draft
   PRs need `markPullRequestReadyForReview` (GraphQL) before the REST merge
   endpoint will accept them.
 
@@ -151,8 +155,8 @@ retry as individual calls before escalating to the user.
 A repo with zero open issues has nothing for an unattended agent to pick up.
 Don&#x27;t fabricate issues from nothing — fan out research agents (one per
 handful of repos, `Explore` subagent type is enough since this is read-only)
-to actually look at each repo (README/AGENTS.md, `gh issue list --state
-closed`, `gh pr list --state merged`, a skim for TODO/FIXME or thin test
+to actually look at each repo (README/AGENTS.md, `kanbanbrain gh -- issue list --repo &lt;slug&gt; --state
+closed --limit 1000`, `kanbanbrain gh -- pr list --repo &lt;slug&gt; --state merged --limit 1000`, a skim for TODO/FIXME or thin test
 coverage) and either propose one concrete bounded issue or recommend
 &quot;skip&quot; with a real reason (issues disabled, explicitly declared
 abandoned/unmaintained, a genuine placeholder with no source tree yet).
@@ -168,7 +172,7 @@ a human decision, not a mechanical merge, even when CI is green. For each:
 check the PR body for an explicit sequencing note (e.g. &quot;requires backend
 endpoint in PR #N, not deployed yet — merge that first&quot;), check whether a
 failing CI check is actually caused by this PR&#x27;s diff or is pre-existing
-breakage on the base branch (`gh api repos/{slug}/commits/&lt;base-branch-tip&gt;/check-runs`
+breakage on the base branch (`kanbanbrain gh -- api repos/{slug}/commits/&lt;base-branch-tip&gt;/check-runs`
 — if the base branch itself is already red, the PR isn&#x27;t the cause), and
 check `mergeable_state` for `CONFLICTING` across a family of PRs that touch
 overlapping files (a sign they&#x27;re a stacked/sequenced chain that needs
@@ -184,7 +188,28 @@ Push the update to the same PR branch rather than opening a duplicate PR.
 
 End with `AskUserQuestion` offering real next steps (review the flagged
 stale PRs, clean any remaining dirty repos, or &quot;now go!&quot; if the list is
-clean) — never end mid-audit without a clear handback.</pre>
+clean) — never end mid-audit without a clear handback.
+
+## Moved from global CLAUDE.md (#2242)
+
+The following text was the always-loaded global section. It is now loaded through this skill so the core can stay short. Follow it whenever this skill applies.
+
+## Proactive fixing
+
+Set 2026-11-13 by the operator (&quot;How can we be a bit more aggressive on fixing
+things proactively as a whole?&quot;).
+
+**Fix-first, then ticket.** When work turns up a defect whose fix lands on
+`dev`, isn&#x27;t on the closed list, and is about an hour or less, fix it in the
+same session with a `builder` lane: a one-line issue, then a dev PR that auto-merges
+on green. Ticket it instead only if it&#x27;s larger, on the closed list, or needs a
+product call. A retro or review finding counts as a defect found in work.
+
+**Second workaround, then root cause.** If I apply the same manual workaround
+twice in a session or across sessions (re-running a job, merging base by hand,
+re-pinning), the third time I file and fix the underlying cause instead of
+applying it again.
+</pre>
     </details>
   </section>
 
