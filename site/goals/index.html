@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>goals — Polyhydra Skills</title>
-<meta name="description" content="Track and advance real-life goals — house work, errands, decisions, recurring obligations — held as files in ~/code/goals. Use when the user asks &quot;what do I need to do&quot;, &quot;where are we on the house stu">
+<meta name="description" content="Track and advance real-life goals (house work, errands, decisions, recurring obligations) kept as files in ~/code/goals. Use on &quot;what do I need to do&quot;, &quot;where are we on the house stuff&quot;, adding, closi">
 <link rel="stylesheet" href="/assets/style.css">
 </head>
 <body>
@@ -12,7 +12,7 @@
 
   <p class="eyebrow"><a href="/">Polyhydra Skills</a> &nbsp;/&nbsp; Personal</p>
   <h1>goals</h1>
-  <p class="tagline">Track and advance real-life goals — house work, errands, decisions, recurring obligations — held as files in ~/code/goals. Use when the user asks &quot;what do I need to do&quot;, &quot;where are we on the house stuff&quot;, wants to add or close a goal, wants a status check or a nudge, or mentions a goal by name (gutters, AC, a subscription to cancel). Also use when the user describes a new real-world obligation in passing that should not be lost.</p>
+  <p class="tagline">Track and advance real-life goals (house work, errands, decisions, recurring obligations) kept as files in ~/code/goals. Use on &quot;what do I need to do&quot;, &quot;where are we on the house stuff&quot;, adding, closing or checking a goal, a goal named in passing, or a new real-world obligation worth keeping.</p>
   <div class="badges"><span class="badge">Personal</span></div>
   <hr class="rule" />
 
@@ -28,7 +28,12 @@ EOF</pre>
     <h2>Full source</h2>
     <details>
       <summary>SKILL.md — copy everything inside</summary>
-      <pre># goals
+      <pre>---
+name: goals
+description: &quot;Track and advance real-life goals (house work, errands, decisions, recurring obligations) kept as files in ~/code/goals. Use on \&quot;what do I need to do\&quot;, \&quot;where are we on the house stuff\&quot;, adding, closing or checking a goal, a goal named in passing, or a new real-world obligation worth keeping.&quot;
+---
+
+# goals
 
 A file-backed tracker for real-life goals at `~/code/goals`. One Markdown file
 per goal in `goals/`, driven by `~/code/goals/bin/goals`. Full format reference
@@ -37,6 +42,15 @@ is in that repo&#x27;s `README.md`.
 This is deliberately not a code-project tracker. It holds things that happen in
 the physical world: errands, house work, vendor decisions, obligations with
 renewal dates.
+
+## Run as the agent actor
+
+Every agent invocation of the goals CLI runs with `GOALS_ACTOR=agent`. Run
+`export GOALS_ACTOR=agent` before any `goals` command, and never unset or
+override it. With it set, `bin/goals` refuses to mark human-owned goals
+done/dropped or change `owner`, `needs_human` or `closed`. Closing a
+human-owned goal is the operator&#x27;s call: if the guard refuses, report it and
+leave the goal as is.
 
 ## Read before you write
 
@@ -114,7 +128,8 @@ those are reasons. &quot;Two weeks from now&quot; is not.
 goal with its log intact is the record of how long the thing took, what it
 cost, and who did it well. That is what makes the next one easier.
 
-Use `status=dropped` for goals abandoned rather than achieved, and log why.</pre>
+Use `status=dropped` for goals abandoned rather than achieved, and log why.
+</pre>
     </details>
   </section>
 

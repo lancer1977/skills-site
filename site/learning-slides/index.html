@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>learning-slides — Polyhydra Skills</title>
-<meta name="description" content="Mid-chat, draft a quick-learning slide deck (short summary, a few slides, optional images) and push it to the learning-hub display server so it plays on a separate screen -- kiosk device or OBS Browse">
+<meta name="description" content="Draft a quick-learning slide deck mid-chat and push it to the learning-hub display server so it plays on a kiosk screen or OBS Browser Source, including live on stream. Use to learn or explain a topic">
 <link rel="stylesheet" href="/assets/style.css">
 </head>
 <body>
@@ -12,7 +12,7 @@
 
   <p class="eyebrow"><a href="/">Polyhydra Skills</a> &nbsp;/&nbsp; Content &amp; Art</p>
   <h1>learning-slides</h1>
-  <p class="tagline">Mid-chat, draft a quick-learning slide deck (short summary, a few slides, optional images) and push it to the learning-hub display server so it plays on a separate screen -- kiosk device or OBS Browser Source, including live on stream. Use when the user wants to quickly learn or explain a topic visually, especially while streaming, or mentions &quot;learning-hub&quot; or &quot;make a slide deck for this&quot;.</p>
+  <p class="tagline">Draft a quick-learning slide deck mid-chat and push it to the learning-hub display server so it plays on a kiosk screen or OBS Browser Source, including live on stream. Use to learn or explain a topic visually, or on &quot;learning-hub&quot; or &quot;make a slide deck for this&quot;.</p>
   <div class="badges"><span class="badge">Content &amp; Art</span></div>
   <hr class="rule" />
 
@@ -28,7 +28,12 @@ EOF</pre>
     <h2>Full source</h2>
     <details>
       <summary>SKILL.md — copy everything inside</summary>
-      <pre># Learning slides
+      <pre>---
+name: learning-slides
+description: &quot;Draft a quick-learning slide deck mid-chat and push it to the learning-hub display server so it plays on a kiosk screen or OBS Browser Source, including live on stream. Use to learn or explain a topic visually, or on \&quot;learning-hub\&quot; or \&quot;make a slide deck for this\&quot;.&quot;
+---
+
+# Learning slides
 
 Turns a topic into a short auto-advancing slide deck and pushes it to
 `learning-hub` (`~/code/learning-hub`), a throwaway zero-dependency display
@@ -93,7 +98,8 @@ See `~/code/learning-hub/examples/sample-deck.json` for a full example and
 - The server must already be running on the display device
   (`node ~/code/learning-hub/server.mjs`) -- this skill only drafts and
   publishes content, it doesn&#x27;t manage the server process.
-- No auth on publish -- fine for a trusted LAN test, not for anything public.</pre>
+- No auth on publish -- fine for a trusted LAN test, not for anything public.
+</pre>
     </details>
   </section>
 

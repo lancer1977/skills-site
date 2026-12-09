@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>back-on-the-horse — Polyhydra Skills</title>
-<meta name="description" content="Recap what happened on a project in roughly the last 24 hours (or a stated window), rendered as a visual card with a light &quot;rough morning, here&#x27;s the highlights&quot; tone, plus a clear list of what&#x27;s stil">
+<meta name="description" content="Recap the last 24 hours (or a stated window) on a project as a visual card: highlights, what&#x27;s still open, what to do next. Use on &quot;what happened while I was out&quot;, &quot;catch me up&quot;, &quot;back on the horse&quot;, ">
 <link rel="stylesheet" href="/assets/style.css">
 </head>
 <body>
@@ -12,7 +12,7 @@
 
   <p class="eyebrow"><a href="/">Polyhydra Skills</a> &nbsp;/&nbsp; Agent Workflow</p>
   <h1>back-on-the-horse</h1>
-  <p class="tagline">Recap what happened on a project in roughly the last 24 hours (or a stated window), rendered as a visual card with a light &quot;rough morning, here&#x27;s the highlights&quot; tone, plus a clear list of what&#x27;s still open and what to do next. Triggers on &quot;what happened while I was out&quot;, &quot;catch me up&quot;, &quot;back on the horse&quot;, &quot;recap the last 24 hours&quot;, &quot;get back on track&quot;, &quot;morning recap for this project&quot;. Not for calendar/personal-schedule briefs — use the morning skill for that.</p>
+  <p class="tagline">Recap the last 24 hours (or a stated window) on a project as a visual card: highlights, what&#x27;s still open, what to do next. Use on &quot;what happened while I was out&quot;, &quot;catch me up&quot;, &quot;back on the horse&quot;, &quot;recap the last 24 hours&quot;. Not for calendar briefs (use morning).</p>
   <div class="badges"><span class="badge">Agent Workflow</span></div>
   <hr class="rule" />
 
@@ -28,7 +28,16 @@ EOF</pre>
     <h2>Full source</h2>
     <details>
       <summary>SKILL.md — copy everything inside</summary>
-      <pre># Back on the horse
+      <pre>---
+name: back-on-the-horse
+description: &quot;Recap the last 24 hours (or a stated window) on a project as a visual card: highlights, what&#x27;s still open, what to do next. Use on \&quot;what happened while I was out\&quot;, \&quot;catch me up\&quot;, \&quot;back on the horse\&quot;, \&quot;recap the last 24 hours\&quot;. Not for calendar briefs (use morning).&quot;
+license: MIT
+metadata:
+  version: &quot;1.0.0&quot;
+  author: &quot;lancer1977&quot;
+---
+
+# Back on the horse
 
 A project recap skill. Gathers what actually happened in the recent window,
 renders it as one compact visual card, and closes with a short, concrete
@@ -53,15 +62,44 @@ and any other trackable unit of work in the current repo/project.
 
 Pull from whatever sources actually exist for this project. Common ones:
 
+Resolve and record fixed start/end instants and the requested timezone before
+querying. For closed/merged event totals, apply `start &lt;= event time &lt; end`
+to verified event timestamps for every window, including whole-day historical windows.
+Date search is only a candidate filter; returned items after the requested end
+must not enter the count. If event timestamps or complete candidate coverage
+cannot be verified, that window total is unknown. Label current open inventory
+with its query time; it is not a reconstructed historical snapshot.
+
 - `git log &lt;default-branch&gt; --since=&quot;&lt;window&gt;&quot; --format=&#x27;%h %ad %s&#x27; --date=format:&#x27;%H:%M&#x27;`
   against the real default branch (check `git remote show origin` or
   `git symbolic-ref refs/remotes/origin/HEAD` — don&#x27;t assume `main`).
-- `gh issue list --state open` and a closed-issue query scoped to the window
-  (`gh issue list --state closed --search &quot;closed:&gt;=&lt;date&gt;&quot;`), if the repo
-  uses GitHub issues.
-- `gh pr list --state open` for anything still hanging, plus merged PRs in
-  the window (from the git log above, or `gh pr list --state merged --search
-  &quot;merged:&gt;=&lt;date&gt;&quot;`).
+- For GitHub issues, use `sourcehub_work_items` first, scoped to the resolved
+  repository and issue kind/state. For pull requests, use
+  `sourcehub_pull_requests` first for that repository. Follow returned cursors
+  within the available read budget. Check freshness, coverage and completeness
+  before using counts; cache records are not proof of current state. Windowed
+  closed/merged totals also require the actual relevant event timestamps in the
+  returned facts. Do not treat an update timestamp as a close or merge time.
+- If cache freshness is unavailable, older than max age for the requested
+  recap, or the cache lacks required facts such as event timestamps, use the
+  existing budgeted passthrough for the missing inventory. Resolve the actual
+  `&lt;owner&gt;/&lt;repo&gt;` and `&lt;date&gt;` from the requested window and timezone first:
+
+  ```bash
+  kanbanbrain gh -- issue list --repo &lt;owner&gt;/&lt;repo&gt; --state open --limit 1000 --json number,url,title,state
+  kanbanbrain gh -- issue list --repo &lt;owner&gt;/&lt;repo&gt; --state closed --search &quot;closed:&gt;=&lt;date&gt;&quot; --limit 1000 --json number,url,title,state,closedAt
+  kanbanbrain gh -- pr list --repo &lt;owner&gt;/&lt;repo&gt; --state open --limit 1000 --json number,url,title,state
+  kanbanbrain gh -- pr list --repo &lt;owner&gt;/&lt;repo&gt; --state merged --search &quot;merged:&gt;=&lt;date&gt;&quot; --limit 1000 --json number,url,title,state,mergedAt
+  ```
+
+  Keep repository/state/window filters on the fallback; apply both event-time
+  bounds to the returned candidates as above, even for whole-day windows. Record the source,
+  requested window/timezone, query time, returned count, completeness and why
+  fallback was needed. A limit hit or unverified pagination is a lower bound,
+  not a complete total. Do not add overlapping cache/fallback inventories;
+  deduplicate by repository and stable item identity. If the budget is denied
+  or the needed facts remain missing, mark that count unknown and omit it from
+  numeric cards. An unavailable cache or refused query is not an empty backlog.
 - Anything else this specific project tracks as a unit of work — worktrees,
   deploy state, a kanban/board tool, whatever came up earlier in the
   conversation as the actual thing being managed. If the user&#x27;s prior
@@ -69,8 +107,9 @@ Pull from whatever sources actually exist for this project. Common ones:
   worktrees&quot;), carry that number forward rather than re-deriving it from
   scratch unless it&#x27;s cheap to re-verify.
 
-If a data source can&#x27;t be reached or doesn&#x27;t apply to this project, leave
-it out rather than fabricating a plausible-looking number. Every number
+If a data source can&#x27;t be reached, identify it as unavailable and leave its
+count out rather than fabricating a plausible-looking number. If a source does
+not apply, say so. Every number
 that ends up on the card must trace back to a real command&#x27;s output.
 
 ## Step 2 — figure out three buckets
@@ -140,7 +179,8 @@ prose.
   conversation) rather than only reporting the wins.
 - The tone lives in the header line and the tiny bit of surrounding
   response text, never in the substance of what&#x27;s reported. A rough
-  morning does not get to lower the bar on accuracy.</pre>
+  morning does not get to lower the bar on accuracy.
+</pre>
     </details>
   </section>
 

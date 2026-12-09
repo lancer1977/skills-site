@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>project-home — Polyhydra Skills</title>
-<meta name="description" content="Scaffold or extend a ~/projects/&lt;topic&gt; project-home hub that coordinates multiple ~/code repos around one theme (symlinks + workspace.yaml + worktrees/ + README + LOCAL-WORK.md), matching the existin">
+<meta name="description" content="Scaffold or extend a ~/projects/&lt;topic&gt; hub that ties several ~/code repos to one theme (symlinks, workspace.yaml, worktrees, README, LOCAL-WORK.md), like stepmania or rpgs. Use on &quot;set up a workspace">
 <link rel="stylesheet" href="/assets/style.css">
 </head>
 <body>
@@ -12,7 +12,7 @@
 
   <p class="eyebrow"><a href="/">Polyhydra Skills</a> &nbsp;/&nbsp; Agent Workflow</p>
   <h1>project-home</h1>
-  <p class="tagline">Scaffold or extend a ~/projects/&lt;topic&gt; project-home hub that coordinates multiple ~/code repos around one theme (symlinks + workspace.yaml + worktrees/ + README + LOCAL-WORK.md), matching the existing stepmania/rpgs convention. Use when the user wants to &quot;set up a workspace for X&quot;, &quot;make a project hub for these repos&quot;, &quot;pull related repos together&quot;, or asks to replicate the rpgs/stepmania pattern for another topic.</p>
+  <p class="tagline">Scaffold or extend a ~/projects/&lt;topic&gt; hub that ties several ~/code repos to one theme (symlinks, workspace.yaml, worktrees, README, LOCAL-WORK.md), like stepmania or rpgs. Use on &quot;set up a workspace for X&quot;, &quot;make a project hub for these repos&quot;, &quot;pull related repos together&quot;.</p>
   <div class="badges"><span class="badge">Agent Workflow</span></div>
   <hr class="rule" />
 
@@ -28,7 +28,12 @@ EOF</pre>
     <h2>Full source</h2>
     <details>
       <summary>SKILL.md — copy everything inside</summary>
-      <pre># project-home
+      <pre>---
+name: project-home
+description: &quot;Scaffold or extend a ~/projects/&lt;topic&gt; hub that ties several ~/code repos to one theme (symlinks, workspace.yaml, worktrees, README, LOCAL-WORK.md), like stepmania or rpgs. Use on \&quot;set up a workspace for X\&quot;, \&quot;make a project hub for these repos\&quot;, \&quot;pull related repos together\&quot;.&quot;
+---
+
+# project-home
 
 Builds the house convention used under `~/projects` for grouping related
 `~/code` repos into one coordinated hub — see `~/projects/rpgs` and
@@ -179,7 +184,92 @@ name collision, ambiguous duplicate) belongs in the `excluded:` list with a
 one-line reason, so a future pass doesn&#x27;t re-litigate the same judgment call
 from scratch.
 
-## Step 6 — verify before declaring done
+## Step 6 — keeping an existing hub&#x27;s notes current
+
+When a linked repo&#x27;s status changes (a feature ships, a PR merges, a gap
+closes), update the hub in the same pass. The hub has two places that state
+status: `workspace.yaml` (the `repositories:` notes and `known_*` gap lists) and
+the `README.md` table and gap bullets. Edit both, or they drift.
+
+- **Verify the claim against the upstream default branch, not the local
+  checkout.** A checkout under `~/code` can be far behind `origin/main`, so a
+  feature can look missing when it has shipped. Check it in a detached
+  temporary worktree: `git -C &lt;repo&gt; fetch origin`, then `git worktree add
+  --detach &lt;scratch&gt; origin/&lt;default&gt;`, run the repo&#x27;s tests there, and
+  `git worktree remove --force &lt;scratch&gt;` afterwards. Don&#x27;t pull or switch the
+  user&#x27;s checkout to check.
+- **`check-links.sh` validates symlinks only, not note text.** After editing,
+  also parse the YAML: `yq &#x27;.&#x27; workspace.yaml &gt;/dev/null`. A plain-scalar
+  mistake passes the link check but breaks any tool that reads the manifest.
+- **YAML plain scalars break on two common characters.** ` #` begins a comment,
+  so write `PR 33` or `(PR #33)` inside a `&gt;` folded block, not a bare plain
+  scalar. `: ` inside a plain scalar is a mapping error. When in doubt, use a
+  `&gt;` block for the whole note.
+- **Don&#x27;t commit hub-doc edits into a `~/projects` repo that has unrelated
+  dirty state.** Check `git -C ~/projects status --short` first. If other
+  files are modified, leave the commit to the operator and report the changed
+  paths rather than sweeping their work in.
+- **Read the whole manifest before patching it.** A partial read triggers the
+  patch tool&#x27;s &quot;partial view&quot; warning, and an old-string copied from an earlier
+  read can fail to match; re-read the exact span first. The same holds when you
+  rewrite the whole file: after any earlier patch to it, re-read all of it first,
+  because a write from a stale copy is refused.
+
+## Step 6b — reconcile ownership or retire a hub
+
+Use this when a hub&#x27;s `workspace.yaml` claims disagree with GitHub or with other
+hubs, or when a hub should stop owning its repos.
+
+1. **Check the remote before trusting the manifest.** Read the repository fact
+   from `sourcehub_repository` first; if it has no fact, use the budgeted
+   `kanbanbrain gh --` passthrough (no raw `gh` read), and treat a failed or
+   skipped read as unknown, not as &quot;gone&quot;. A 404 can mean deleted or renamed;
+   search the owner&#x27;s repos by name before concluding the repo is gone. Decision
+   records in the canonical repo are the strongest evidence of which copy
+   survives: a code search for the repo name across the owner finds them, and a
+   record may say &quot;archive&quot; while the repo is actually gone.
+2. **Map who claims each repo.** Run `python3 scripts/ownership_claims.py &lt;hub&gt;`
+   (read-only; needs PyYAML; the projects root comes from the optional second
+   argument or `PROJECTS_ROOT`, default `~/projects`). It lists the hubs whose
+   `repositories:` or `excluded:` mention each of the hub&#x27;s repos, or UNCLAIMED.
+   Hubs that only symlink a repo (consumers) are not owners; compare against the
+   manifest&#x27;s `role` and the repo&#x27;s own README to pick the owner.
+3. **Missing checkouts still get an owner.** A repo with no checkout under
+   `~/code` is still assigned, with `path: ~/code/&lt;name&gt;` and a note that the
+   checkout is absent and the date checked. Never drop it from the manifest.
+4. **Duplicate names across hubs.** When two hubs use different names for the
+   same remote (`API-Kick` vs `Api.Kick`), pick one canonical name, keep the other
+   under `excluded:` with the reason, and say so in the summary for the operator.
+5. **Retiring a hub is a manifest change, not a deletion.** Set `kind: retired`
+   (with `retired_on: &quot;&lt;date&gt;&quot;`, as `youtube-learning-studio` does), set
+   `repositories: {}`, and move each entry to its new owner with a note saying
+   where it went. Keep the hub directory, its `worktrees/` (including registered
+   worktrees), and the `~/code` checkouts. Add a retirement line to the README
+   without deleting its old tables, so the history stays readable.
+
+## Tracking hub files in git
+
+`~/projects/.gitignore` is a single file for the whole directory, and it sets
+which hub files git tracks. Check it before committing anything from a hub.
+
+- It ignores everything, then re-includes only `*.md`, `*.yaml` and `*.sh` at
+  depth 1 and 2. Any other file type, and any file deeper than two levels, is
+  invisible to git until a rule re-includes it.
+- A deeper file needs a descend, ignore, re-include block, for example `!/a/b/`,
+  then `/a/b/*`, then `!/a/b/x.py`. A bare `!/a/b/x.py` does nothing, because
+  `/a/b/` is still ignored and git cannot re-include a file under an ignored
+  directory.
+- JSON is not an allowed type. Store JSON content in a `.yaml` file, which is
+  valid YAML.
+- Confirm each path with `git check-ignore -v &lt;path&gt;`. Exit 1 means the path is
+  trackable.
+- Chain the staging and the commit with `&amp;&amp;`, not `;`. A rejected `git add` of an
+  ignored path still lets a `;`-joined commit run, so the commit can record the
+  wrong set of files.
+- Push only the branch that is checked out, after
+  `git merge-base --is-ancestor @{u} HEAD` confirms a fast-forward. Never force.
+
+## Step 7 — verify before declaring done
 
 ```sh
 git -C ~/code/&lt;repo&gt; worktree list   # confirm new paths registered correctly
@@ -189,7 +279,8 @@ ls ~/projects/&lt;topic&gt;/worktrees      # matches migrated count
 
 Then end the turn with a picker of real next steps (open in editor, write
 more docs, review scope again, stop here) — every handback here still ends
-in a picker; see CLAUDE.md&#x27;s MAID section for the rule, not restated here.</pre>
+in a picker; see CLAUDE.md&#x27;s MAID section for the rule, not restated here.
+</pre>
     </details>
   </section>
 

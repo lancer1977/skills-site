@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>codex-art — Polyhydra Skills</title>
-<meta name="description" content="Generate hero or illustration art (not icons or pixel-art sprites) for a product/landing page via Codex CLI&#x27;s built-in image tool, authenticated through ChatGPT login rather than API credits. Use when">
+<meta name="description" content="Generate hero or illustration art for a page, README or app with Codex CLI&#x27;s image tool (ChatGPT login, no API key). Use when a page needs a hero image or accent art and nothing exists to reuse, or on">
 <link rel="stylesheet" href="/assets/style.css">
 </head>
 <body>
@@ -12,7 +12,7 @@
 
   <p class="eyebrow"><a href="/">Polyhydra Skills</a> &nbsp;/&nbsp; Content &amp; Art</p>
   <h1>codex-art</h1>
-  <p class="tagline">Generate hero or illustration art (not icons or pixel-art sprites) for a product/landing page via Codex CLI&#x27;s built-in image tool, authenticated through ChatGPT login rather than API credits. Use when a page needs a hero image or thematic accent art and there is no existing asset to reuse -- e.g. &quot;generate some art for this&quot;, &quot;make a hero image&quot;. Not for UI icons, pixel-art game sprites, or photorealistic app screenshots.</p>
+  <p class="tagline">Generate hero or illustration art for a page, README or app with Codex CLI&#x27;s image tool (ChatGPT login, no API key). Use when a page needs a hero image or accent art and nothing exists to reuse, or on &quot;make a hero image&quot; or &quot;generate some art&quot;. Not for icons or pixel sprites (game-asset-generation) or screenshots.</p>
   <div class="badges"><span class="badge">Content &amp; Art</span></div>
   <hr class="rule" />
 
@@ -28,7 +28,15 @@ EOF</pre>
     <h2>Full source</h2>
     <details>
       <summary>SKILL.md — copy everything inside</summary>
-      <pre># Codex Art
+      <pre>---
+name: codex-art
+description: &quot;Generate hero or illustration art for a page, README or app with Codex CLI&#x27;s image tool (ChatGPT login, no API key). Use when a page needs a hero image or accent art and nothing exists to reuse, or on \&quot;make a hero image\&quot; or \&quot;generate some art\&quot;. Not for icons or pixel sprites (game-asset-generation) or screenshots.&quot;
+metadata:
+  dev_forge.category: &quot;visual-design&quot;
+  dev_forge.stability: &quot;experimental&quot;
+---
+
+# Codex Art
 
 ## Capability
 
@@ -38,7 +46,14 @@ This skill turns that raw capability into a repeatable workflow: generate one or
 
 ## Before generating: check for prior art
 
-Don&#x27;t reach for this skill reflexively. If the page already has usable art (see `visual-asset-inventory` for how to audit that), or if what&#x27;s needed is small UI iconography rather than a hero/illustration image, this is the wrong tool — icon/pixel-art sprite generation is out of scope for this skill.
+Don&#x27;t reach for this skill reflexively. If the page already has usable art,
+install or locate the successor-owned `visual-asset-inventory` skill before
+generating: clone `https://github.com/lancer1977/game-art-packs.git` if needed,
+then read `&lt;game-art-packs checkout&gt;/skills/visual-asset-inventory/SKILL.md`.
+If what&#x27;s needed is small UI
+iconography rather than a hero/illustration image, this is the wrong tool — see
+the local `game-asset-generation` process instead, which uses a different
+pipeline suited to icon-sized sprites.
 
 ## Step 1: Establish the style brief once
 
@@ -96,10 +111,9 @@ Show the result to the user before generating variations or moving on to integra
 ## What this skill does not cover
 
 - Real product screenshots — those require an actually running app (see the `run` skill) and a screenshot tool, not generated art.
-- Small UI icons / pixel-art sprites — out of scope for this skill.
+- Small UI icons / pixel-art sprites — see `game-asset-generation`.
 - Image editing/compositing of existing assets — this is generation only.
-&lt;/content&gt;
-&lt;/invoke&gt;</pre>
+</pre>
     </details>
   </section>
 

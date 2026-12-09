@@ -12,7 +12,7 @@
 
   <p class="eyebrow"><a href="/">Polyhydra Skills</a> &nbsp;/&nbsp; GitHub &amp; Delivery</p>
   <h1>v1-delivery-shaping</h1>
-  <p class="tagline">Define a project&#x27;s lean V1 from a V0 baseline, including inherited half-built work, then create a GitHub-authoritative epic, feature-story, and QA-validation shape. Use when a project needs its first coherent release definition; when the user mentions V0, V1, a V1 checklist, validation work under an epic, inherited partial code, or post-V1 stabilization.</p>
+  <p class="tagline">Define a project&#x27;s lean V1 from a V0 baseline, including inherited half-built work, then create a GitHub-authoritative epic, feature-story, and QA-validation shape. Use when a project needs its first release definition, or the user mentions V0, V1, a V1 checklist, validation under an epic, inherited partial code, or post-V1 stabilization.</p>
   <div class="badges"><span class="badge">GitHub &amp; Delivery</span></div>
   <hr class="rule" />
 
@@ -28,15 +28,48 @@ EOF</pre>
     <h2>Full source</h2>
     <details>
       <summary>SKILL.md — copy everything inside</summary>
-      <pre># V1 Delivery Shaping
+      <pre>---
+name: v1-delivery-shaping
+description: Define a project&#x27;s lean V1 from a V0 baseline, including inherited half-built work, then create a GitHub-authoritative epic, feature-story, and QA-validation shape. Use when a project needs its first release definition, or the user mentions V0, V1, a V1 checklist, validation under an epic, inherited partial code, or post-V1 stabilization.
+license: MIT
+metadata:
+  version: &quot;1.0.0&quot;
+  author: &quot;Dev Forge&quot;
+  dev_forge.category: &quot;planning&quot;
+  dev_forge.stability: &quot;core&quot;
+  hermes.tags: &quot;v0, v1, planning, quality-gates, qa, validation, visual-proof&quot;
+  hermes.related_skills: &quot;goal-generator, epic-breakdown, pr-ready, proof-gallery, review-card&quot;
+---
 
-Treat every project as V0 until its V1 definition is explicitly recorded. V0
-may contain working, partial, stale, experimental, or contradictory code; it is
-an inventory state, not a release claim.
+# V1 Delivery Shaping
 
-V0/V1 is a delivery-phase axis, independent of a repo&#x27;s version tag, its
-deployment tier, and MFD&#x27;s Phase 0 gate — see the `ubiquitous-language`
-skill for how those relate.
+V0, V1, and how they relate to a repo&#x27;s version tag, deployment tier, and MFD
+Phase 0 are defined once, in the `ubiquitous-language` skill. This skill does
+not restate them; it covers the process of shaping and executing V1. Treat
+every project as V0 until its V1 definition is explicitly recorded.
+
+## Exploration before V1
+
+When the owner introduces a derivative product idea during an active delivery
+sweep, treat an exploration request as discovery rather than silently expanding
+the implementation queue. Search open and closed work for prior art, capture one
+bounded discovery issue in the existing owner repository, and explicitly exclude
+it from the current sweep unless the owner authorizes execution. Keep the existing
+product&#x27;s accepted experience intact while evaluating reusable components.
+
+Establish the first audience and core journey before splitting feature stories.
+Keep a single-household/internal pilot and a multi-customer product as distinct
+options, not assumed equivalents. Record unresolved choices and proposed defaults
+without calling them accepted V1. Ask only the fork that changes the next design
+step; do not turn tentative interest into hardware purchasing, private-account
+connections, infrastructure provisioning or worker activation.
+
+For an always-on or touch surface, include glance/ambient, walk-up interaction and
+remote-authoring journeys; placement/orientation, reach and accidental edits;
+child/guest visibility; offline/stale display; restart/power-loss recovery; and
+brightness/wake policy. Separate browser simulation, actual touch-device proof and
+operational persistence. Reusing a trusted-LAN prototype does not carry over its
+security assumptions to a household or multi-user product.
 
 ## Shape V1
 
@@ -55,20 +88,27 @@ skill for how those relate.
 5. Give each feature story a compact checklist with source acceptance, exact
    head validation/review, and a declared quality-gate plan. Require unit tests
    for deterministic logic, integration tests at changed boundaries, automated
-   execution where practical, and screenshot evidence for UI work.
+   execution where practical, and component tests for UI controls per
+   testing@v1 rule T2 (`standards/testing/v1/STANDARD.md`). Screenshots are
+   not a per-story requirement; see &quot;Execute V1&quot;.
 
 ## Execute V1
 
 - Complete a feature story when its scoped source acceptance, required checks,
   review, and quality gates pass. Do not keep its source PR open solely for
   later environment-bound QA evidence.
-- For a website or app story, capture the intended user journey at each
-  supported viewport, platform, or device state named by the story. Attach
-  privacy-safe result images to the PR or QA record, then have AI compare them
-  with the acceptance criteria, approved design, or prior baseline. Turn every
-  concrete gap into a severity decision or linked issue; AI comparison informs
-  the decision but does not replace functional proof, human product judgment,
-  accessibility validation, or release authority.
+- UI controls are proven by component tests per testing@v1 rule T2
+  (`standards/testing/v1/STANDARD.md`), not by per-story screenshots.
+  Screenshots are optional on an individual dev PR.
+- Screenshot and golden-path QA happen once, at the milestone-end dev-&gt;main
+  promotion, per the global two-speed delivery model. For a website or app,
+  capture the intended user journey at each supported viewport, platform, or
+  device state, attach privacy-safe images to the promotion PR or QA record,
+  and have AI compare them with the acceptance criteria, approved design, or
+  prior baseline. Turn every concrete gap into a severity decision or linked
+  issue; AI comparison informs the decision but does not replace functional
+  proof, human product judgment, accessibility validation, or release
+  authority.
 - Update the QA task with exact commit/version, environment, date, result, and
   an evidence link or precise blocker.
 - Keep release readiness separate from source delivery. Never call a merged PR
@@ -107,7 +147,8 @@ skill for how those relate.
 - Unit tests: &lt;deterministic behavior covered&gt;
 - Integration tests: &lt;changed boundary covered&gt;
 - Automation: &lt;CI or repeatable local command&gt;
-- Visual proof: &lt;required views, reference, and screenshot locations&gt;
+- Component tests: &lt;UI controls covered, per testing@v1 T2&gt;
+- Promotion QA: &lt;screenshot/golden-path views captured at the dev-&gt;main promotion&gt;
 ```
 
 ## After V1
@@ -117,7 +158,14 @@ regression coverage, migration safety, observability, compatibility,
 performance, and documented operations. Admit new feature scope only with an
 explicit product reason and a new bounded story. Plan validation and rollback
 before changes that touch persistence, authentication, deployment,
-infrastructure, or external integrations.</pre>
+infrastructure, or external integrations.
+
+## Spec-backed work
+
+When the repo uses spec docs, the V1 Definition below lives in the spec (`docs/specs/&lt;slug&gt;.md`: Goal, Non-goals, Slices, Acceptance), not in an issue or a standalone doc; this skill shapes the spec and the V1 milestone&#x27;s slice issues, and the retrospective sets the spec to `shipped` with `shipped_in`.
+
+Spec docs convention: intent lives in `docs/specs/&lt;slug&gt;.md` (index: `docs/specs/README.md`, read from `main`; `?ref=dev` only where the repo&#x27;s docs lane is off), slices are `&lt;a id=&quot;sN&quot;&gt;&lt;/a&gt;` + `### SN — title`, acceptance IDs are slice-scoped (`S2-AC1`), and a slice issue starts with `Spec: docs/specs/&lt;slug&gt;.md#sN`.
+</pre>
     </details>
   </section>
 

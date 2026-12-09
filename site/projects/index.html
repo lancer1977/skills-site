@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>projects — Polyhydra Skills</title>
-<meta name="description" content="Navigate ~/projects -- list hubs with purpose and health, initialize a new hub (single-repo, or multi-repo via project-home), print a briefing block for a new conversation, give a &quot;catch me up&quot; recent">
+<meta name="description" content="Navigate ~/projects: list hubs and health, start a hub, brief a new conversation, catch up on one project, recommend what to work on next, launch a session, set up a hub&#x27;s agent pieces, capture or par">
 <link rel="stylesheet" href="/assets/style.css">
 </head>
 <body>
@@ -12,7 +12,7 @@
 
   <p class="eyebrow"><a href="/">Polyhydra Skills</a> &nbsp;/&nbsp; Agent Workflow</p>
   <h1>projects</h1>
-  <p class="tagline">Navigate ~/projects -- list hubs with purpose and health, initialize a new hub (single-repo, or multi-repo via project-home), print a briefing block for a new conversation, give a &quot;catch me up&quot; recent/horizon/goals summary for one project, recommend what to work on next (git-dirty plus PR plus live-session signal), launch a session in a project, capture a stray idea with no home yet, park or activate backlog entries. Use for &quot;what should I work on&quot;, &quot;list my projects&quot;, &quot;set me up on X&quot;, &quot;start a session in X&quot;, &quot;new day&quot;, &quot;catch me up on X&quot;, &quot;standup&quot;, &quot;what happened on X&quot;, &quot;new idea&quot;, &quot;jot this down&quot;, &quot;note this idea for later&quot;, or naming a project under ~/projects.</p>
+  <p class="tagline">Navigate ~/projects: list hubs and health, start a hub, brief a new conversation, catch up on one project, recommend what to work on next, launch a session, set up a hub&#x27;s agent pieces, capture or park ideas. Use on &quot;what should I work on&quot;, &quot;list my projects&quot;, &quot;start a session in X&quot;, &quot;catch me up on X&quot;, &quot;standup&quot;, &quot;jot this down&quot;, or a project name.</p>
   <div class="badges"><span class="badge">Agent Workflow</span></div>
   <hr class="rule" />
 
@@ -28,15 +28,21 @@ EOF</pre>
     <h2>Full source</h2>
     <details>
       <summary>SKILL.md — copy everything inside</summary>
-      <pre># projects
+      <pre>---
+name: projects
+description: &quot;Navigate ~/projects: list hubs and health, start a hub, brief a new conversation, catch up on one project, recommend what to work on next, launch a session, set up a hub&#x27;s agent pieces, capture or park ideas. Use on \&quot;what should I work on\&quot;, \&quot;list my projects\&quot;, \&quot;start a session in X\&quot;, \&quot;catch me up on X\&quot;, \&quot;standup\&quot;, \&quot;jot this down\&quot;, or a project name.&quot;
+---
+
+# projects
 
 Helper for navigating the `~/projects` hub convention (see
 `~/.claude/skills/project-home/SKILL.md` for the scaffolding rules this skill
 delegates to, and `~/projects/LOCAL-WORK-RUNBOOK.md` for the shared local-work
 contract every hub links to).
 
-This skill has seven actions: **list**, **init**, **context**, **new-day**,
-**recommend**, **launch**, **idea** (plus park/activate shortcuts). Figure
+This skill has ten actions: **list**, **init**, **context**, **new-day**,
+**recommend**, **launch**, **idea**, **coverage**, **registry**, **setup** (plus
+park/activate shortcuts). Figure
 out which the user wants from phrasing; if genuinely ambiguous, offer them as
 `AskUserQuestion` options rather than guessing.
 
@@ -46,12 +52,12 @@ Two commands feed everything below. Run them once per invocation and reuse
 the output rather than re-running per project.
 
 1. **Audit** (git-dirty / PR-workspace / broken-link signal per hub) —
-   requires `~/code/dev-forge` to be checked out; this skill does not have a
+   uses `~/code/workstation-kit`; this skill does not have a
    fallback if it&#x27;s missing, so say so plainly and skip signal-dependent
    parts (`recommend`, health flags) rather than guessing:
 
    ```sh
-   cd ~/code/dev-forge &amp;&amp; python3 tools/project_focus.py \
+   python3 ~/code/workstation-kit/tools/project_focus.py \
      --projects-root ~/projects audit --no-github \
      --output-dir &quot;$CLAUDE_JOB_DIR/tmp/project-focus&quot; &gt;/dev/null
    ```
@@ -82,6 +88,30 @@ the output rather than re-running per project.
    labels are short, memorable, and scannable in `claude agents` — see
    **launch → Background** below for how it&#x27;s applied. Read this file
    whenever composing a `-n` label; don&#x27;t invent a code inline.
+   The set of hubs is owned by project-deck (`registry/portfolio.yaml`
+   `hubs:`, project-deck#557): a code for a name that is not a non-excluded
+   hub there is drift. `registry --drift` (below) reports it.
+
+## Project model
+
+A project is a folder under `~/projects/`. Its class is detected from disk:
+`main` link = single-repo; `repos/` or `workspace.yaml` = multi-repo; only
+md/yaml/sh files = docs-only; empty (or only a `LOCAL-WORK` link or dot-dirs such as `.graft`, which are
+tool state, not content) = stub;
+anything under `_backlog/` = parked; other content with no links = not-a-hub.
+Repo links are resolved to real paths (a link back to the hub itself is not a
+repo); links to missing targets are reported as broken. A session attaches to a project by working directory (`..` is resolved
+physically through symlinks): longest hub-path
+prefix, else the repo it sits in (worktrees via their parent repo; a repo linked
+by several hubs goes to the first hub in sorted-name order), else the unmapped
+bucket. The model is `tools/project_model.py` (`scan_hubs`, `attach_cwd`;
+stdlib only, read-only, never sends input to a session).
+
+Tests (temp folder trees and canned herdr payloads only; no network, no real
+`~/projects`, no herdr): `tests/skills/test_projects_core.py` (model and
+attach), `test_projects_coverage.py`, `test_projects_registry.py`,
+`test_projects_setup.py`, `test_projects_deck_registry.py`. Run all with
+`python3 -m pytest -q -p no:cacheprovider tests/skills -k projects`.
 
 ## Classify a hub&#x27;s shape
 
@@ -174,8 +204,8 @@ lost.
    ```
 
 2. Append one line: `- [ ] &lt;today&#x27;s date&gt;: &lt;idea text&gt;`, using the user&#x27;s
-   own phrasing -- don&#x27;t polish it (same rule as dev-forge&#x27;s
-   `workflows/work-intake.md`).
+   own phrasing -- don&#x27;t polish it (same rule as workstation-kit&#x27;s
+   `docs/work-intake.md`).
 3. That&#x27;s the whole action -- no confirmation prompt for the append itself,
    that would defeat &quot;low friction&quot;. Only reach for the standard end-of-turn
    picker if there&#x27;s a real next question (e.g. promote now vs leave it).
@@ -187,7 +217,7 @@ When an idea from `_ideas.md` is ready to become real work, pick a lane:
 - **New project hub** -- run `init` above, then check the line off with
   `(-&gt; &lt;hub-name&gt;)`.
 - **GitHub issue in an existing repo** -- feed the idea&#x27;s text into
-  dev-forge&#x27;s intake template (`~/code/dev-forge/workflows/work-intake.md`)
+  workstation-kit&#x27;s intake template (`~/code/workstation-kit/docs/work-intake.md`)
   as the `Context` field, then check the line off with
   `(-&gt; &lt;repo&gt;#&lt;issue&gt;)`.
 - **Dropped** -- check it off with `(dropped)` and a short reason if it&#x27;s
@@ -238,12 +268,21 @@ at the start of a day. Reuses the same resolve/classify/audit steps as
    &quot;quiet for &gt;7 days, showing last 10 commits&quot; rather than rendering a
    blank section. Group by repo when the hub has more than one.
 3. **Horizon** — per repo with a `github_slug` (from the audit JSON):
-   `gh issue list --state open --limit 20` and `gh pr list --state open`.
+   use `sourcehub_work_items` and `sourcehub_pull_requests` first, scoped to
+   that exact slug. Record query time, freshness, returned count and completeness.
+   When cache coverage or freshness is insufficient, use
+   `kanbanbrain gh -- issue list --repo &lt;owner/repo&gt; --state open --limit 20`
+   and `kanbanbrain gh -- pr list --repo &lt;owner/repo&gt; --state open --limit 1000`.
+   Record fallback use. The 20-issue horizon is a preview, never a total backlog
+   count; PR results at the limit also need pagination or a narrower query before
+   claiming completeness. Failed, stale, denied or truncated reads are unknown,
+   not an empty backlog. Keep unavailable evidence visible in the overview.
    If the hub tracks a GitHub Project/milestone that `quest-log` already
    renders, invoke that skill (`Skill` tool, `skill: &quot;quest-log&quot;`) for the
    dungeon-map view instead of re-listing issues by hand — it already does
    prioritized issue rendering; don&#x27;t duplicate its logic here. Fall back to
-   the raw `gh` listing only when quest-log has nothing for that repo.
+   the same SourceHub-first/budgeted listing only when quest-log has nothing
+   for that repo.
 4. **Goals** — synthesize, don&#x27;t dump verbatim:
    - `workspace.yaml` `purpose:` (structured hubs) or README&#x27;s first
      paragraph (single-repo hubs).
@@ -324,6 +363,133 @@ preference) with `AskUserQuestion` offering the top 2-3 candidates plus
 &quot;show full list&quot; and &quot;none of these&quot; as tappable options — not prose to
 reply to.
 
+## coverage
+
+Read-only report of which hubs have an agent session. Run:
+
+```sh
+python3 ~/code/workstation-kit/skills/projects/tools/coverage.py
+```
+
+It reads the live herdr pane list, attaches each pane to a hub by working
+directory (see Project model), and reports per hub whether it has an agent
+session, a shell-only pane, or nothing, plus the unmapped panes that belong to
+no hub. It never sends input to a pane and never moves or deletes anything.
+PR counts, health and ranking live in ProjectDeck (project-deck#403); the
+`recommend` mode above is unchanged.
+
+## overview (whole-portfolio at a glance)
+
+For a one-screen view across every hub, use ProjectDeck rather than building one from the audit JSON:
+
+```sh
+cd ~/code/project-deck
+bin/forgedeck --tui --workspace-root ~/projects --once --width 80 --height 24   # one frame, scriptable
+bin/forgedeck --tui --workspace-root ~/projects                                 # interactive picker
+bin/forgedeck --status --list --workspace-root ~/projects                       # JSON list
+bin/forgedeck --attention --workspace-root ~/projects                           # ranked what-needs-you
+```
+
+The TUI rows show repo count and unresolved-item count per project; select one to drill in. It is read-only and reads `~/projects/*/workspace.yaml`, so a hub without `workspace.yaml` will not appear. Verify `--attention` output against real open work before relying on its ranking.
+
+Pitfall: running `bin/forgedeck` from inside a Hermes shell can fail with `ImportError: cannot import name ... from &#x27;tools&#x27;`, because the Hermes venv&#x27;s `tools` package shadows ProjectDeck&#x27;s. Fix by running with a PATH that puts the system Python first (`PATH=/usr/bin:$PATH bin/forgedeck ...`) or from a normal terminal.
+
+## registry
+
+Report-only audit of `~/projects` hubs against `~/code` repos. Run:
+
+```sh
+python3 ~/code/workstation-kit/skills/projects/tools/registry.py [--limit N]
+```
+
+It lists stubs, hubs with content but no links, broken links, repos shared by
+several hubs, near-duplicate hubs, repos linked from outside `~/code` (for
+example `vaults`; reported, never touched), and orphan repos (no hub links
+them). Near-duplicates are hubs with the same repo links, or related
+names and a shared repo; the exact heuristic is still an open operator
+decision (#2896). Stubs and parked hubs are not compared. It
+proposes cleanups as advisory text and never applies them: it never sends
+input to a pane and never moves, parks or deletes anything. Use `park` /
+`activate` (below) or an explicit user request to act on a proposal. Health
+and ranking live in ProjectDeck (project-deck#403).
+
+### One registry: drift against project-deck
+
+The set of hubs lives in project-deck `registry/portfolio.yaml` (`hubs:`).
+`~/projects/project-codes.yaml` and the audit must agree with it:
+
+```sh
+python3 ~/code/workstation-kit/skills/projects/tools/registry.py --drift [--deck-registry PATH] [--codes PATH] [--strict]
+```
+
+`--drift` (or `--deck-registry`) adds a second section, read-only, from
+`tools/deck_registry.py`: codes for a name that is no hub row, codes for an
+`excluded` row, non-excluded hubs without a code, directories under
+`~/projects` that are no row, rows with no directory (parked ones count as
+present), codes that are not 4 of `A-Z 0-9`, and duplicate codes. The default
+registry is `~/code/project-deck/registry/portfolio.yaml`; `--strict` exits 1
+on any finding so a check can fail on drift. The fix is always a registry or
+codes edit made on purpose (add a hub row, add a code); nothing moves
+automatically and no data crosses repos from here. Needs PyYAML.
+
+## setup &lt;hub&gt;
+
+Show, and on the operator&#x27;s OK fill, one hub&#x27;s agent pieces: its hc session
+and its Hermes profile. Backed by the project-deck reconciler (`forgedeck
+reconcile`, project-deck#558, `docs/hub-reconcile.md`); the registry hub map
+decides what a hub should have.
+
+```sh
+python3 ~/code/workstation-kit/skills/projects/tools/setup.py &lt;hub&gt;                       # dry run (default)
+python3 ~/code/workstation-kit/skills/projects/tools/setup.py &lt;hub&gt; --apply --dry-run     # show the commands
+python3 ~/code/workstation-kit/skills/projects/tools/setup.py &lt;hub&gt; --apply --confirm &lt;hub&gt;
+```
+
+- The default runs `forgedeck reconcile --plan --json` and keeps only this
+  hub&#x27;s row and actions (reconcile has no per-hub filter, so the filtering is
+  here). It prints the four states (hc, profile, channel, route), the gaps,
+  what `--apply` would do, and what this tool will not do.
+- `--apply` needs `--confirm &lt;hub&gt;` (or the hub name typed at a tty prompt).
+  Ask the operator first (an `AskUserQuestion` naming the hub and the two
+  creations); only their OK counts. It then creates, for this hub only: the hc
+  session (`hc run --bg --no-parent --no-notify --name &lt;hub&gt; --cwd &lt;hub path&gt;`,
+  the call reconcile&#x27;s `--apply hc` makes, which takes no hub filter) and the
+  Hermes profile (`forgedeck reconcile --apply profiles --profile &lt;name&gt;`:
+  scaffold only, no credentials), then re-plans and prints what is left.
+- Never done here: Discord channels and Hermes routes. Those go through the
+  plan hash: the operator reviews `forgedeck reconcile --plan` and runs
+  `--apply channels --approve &lt;hash&gt;` after their own OK. Also not done: profile
+  cwd fixes (`--yes`), `hc label` of other sessions, anything for another hub,
+  kill, rm or restart. A hub the registry excludes or does not list is an error.
+- `FORGEDECK_BIN`, `--forgedeck`, `--registry` and `--hc` override the
+  defaults (`~/code/project-deck/bin/forgedeck`). Run it from a normal
+  terminal or system Python first on PATH (the tool does the latter): a Hermes
+  venv&#x27;s `tools` package shadows project-deck&#x27;s.
+
+## Runbook: from the timer to a Hermes report
+
+The whole flow for putting agent work on a hub (the same section is in
+`hc-dispatch`):
+
+1. **Timer.** The aah runner timer refills the queue and keeps at most
+   `max_active_projects` projects active (aah#658; 5-10 projects).
+2. **First pick of a hub.** When the dispatcher first picks a hub, run
+   `projects setup &lt;hub&gt;` (dry run, show the operator), then
+   `--apply --confirm &lt;hub&gt;` on their OK. Sessions and profiles are created on
+   demand, not in bulk. Channels and routes wait for the reconciler&#x27;s approval
+   hash.
+3. **Dispatch.** `hc-dispatch start --app &lt;hub&gt; ...` reads the project-deck
+   registry and stamps `app=&lt;hub&gt;`, `hub=&lt;hub&gt;` and `profile=&lt;hermes_profile&gt;`
+   (profile skipped when the hub has none) on the tab.
+4. **Watch.** The hub&#x27;s Hermes profile watches its own tabs through its scoped
+   herdr MCP (`HERDR_CONTROL_SESSIONS=label:profile=&lt;name&gt;`, Herdr#202;
+   hermes-agentic#63). Other profiles do not see the tab. Set
+   `HERDR_CONTROL_AUDIT_LOG` to an absolute path. A scoped herdr MCP refuses
+   to start without a valid audit log path, even with control disabled.
+   See [Herdr&#x27;s profile-scoped access documentation](https://github.com/Polyhydra-Games/PolyhydraGames.Herdr/blob/38e4208839282861f05d98ed7ddf27049d70da1f/docs/herdr-mcp.md#profile-scoped-access).
+5. **Report.** The profile reports in `#&lt;hub&gt;`. Merge, deploy, secrets and
+   access stay with the operator; dispatching is not approval for them.
+
 ## launch
 
 Two independent choices: **where** the session lands, and **how** it runs.
@@ -397,8 +563,8 @@ Thin wrappers over project_focus.py&#x27;s own commands — don&#x27;t reimpleme
 move logic:
 
 ```sh
-cd ~/code/dev-forge &amp;&amp; python3 tools/project_focus.py --projects-root ~/projects park &lt;name&gt; [--dry-run]
-cd ~/code/dev-forge &amp;&amp; python3 tools/project_focus.py --projects-root ~/projects activate &lt;name&gt; [--dry-run]
+python3 ~/code/workstation-kit/tools/project_focus.py --projects-root ~/projects park &lt;name&gt; [--dry-run]
+python3 ~/code/workstation-kit/tools/project_focus.py --projects-root ~/projects activate &lt;name&gt; [--dry-run]
 ```
 
 Run with `--dry-run` first and show the user what would move before doing it
@@ -411,7 +577,14 @@ rather than a delete.
 Every handback here still ends in a picker — see CLAUDE.md&#x27;s MAID section
 for the rule, not restated here. Real next actions for this skill: open a
 project, launch a session, park/activate, refine the recommendation, stop
-here.</pre>
+here.
+
+## Spec-backed work
+
+For hub repos, read `docs/specs/README.md` at `ref=main` (GitHub contents API or MCP `get_file_contents` with `ref=main`; `?ref=dev` only where the repo&#x27;s docs lane is off) when summarising goals in `context`, `new-day` and `recommend`; compute status rollups on read from issues, never from a committed status table.
+
+Spec docs convention: intent lives in `docs/specs/&lt;slug&gt;.md` (index: `docs/specs/README.md`, read from `main`; `?ref=dev` only where the repo&#x27;s docs lane is off), slices are `&lt;a id=&quot;sN&quot;&gt;&lt;/a&gt;` + `### SN — title`, acceptance IDs are slice-scoped (`S2-AC1`), and a slice issue starts with `Spec: docs/specs/&lt;slug&gt;.md#sN`.
+</pre>
     </details>
   </section>
 

@@ -28,13 +28,56 @@ EOF</pre>
     <h2>Full source</h2>
     <details>
       <summary>SKILL.md — copy everything inside</summary>
-      <pre># Quest Log
+      <pre>---
+name: quest-log
+description: Use when the user wants to see GitHub issue progress rendered as a retro text-adventure screen instead of a status report — single-issue quest screens, a multi-issue &quot;dungeon map&quot; overview to answer &quot;where do I need to focus,&quot; or optional local-LLM flavor narration layered over real, deterministic issue data.
+license: MIT
+metadata:
+  version: &quot;1.0.0&quot;
+  author: &quot;Dev Forge&quot;
+  dev_forge.category: &quot;planning&quot;
+  dev_forge.stability: &quot;experimental&quot;
+  hermes.tags: &quot;gamification, github-issues, visualization, ollama, terminal-ui&quot;
+  hermes.related_skills: &quot;repo-health-advisor, ollama-code-agents, goal-generator&quot;
+---
+
+# Quest Log
 
 Renders a GitHub issue&#x27;s markdown checklist (`- [ ]` / `- [x]`) as a boxed,
-retro text-adventure screen via `tools/quest_log.py`. Score, percent done,
+retro text-adventure screen via `scripts/quest_log.py`. Score, percent done,
 and blocked-state are always computed 100% deterministically from the real
 checklist — any flavor narration is a clearly separate, optional, best-effort
 layer that never changes the real numbers.
+
+All `scripts/quest_log.py` invocations below are relative to this skill
+directory (the dev-forge original packaged the same script twice, once under
+`tools/` and once under `scripts/`; this migration keeps only `scripts/`).
+
+
+## GitHub read routing
+
+Prerequisite: the canonical KanbanBrain/SourceHub CLI with the budgeted
+passthrough. The runtime dependency contract is in `docs/github-read-routing.md`
+in the workstation-kit checkout.
+The retired `mcps/kanbanbrain` package is not supported; its installer refuses
+without replacing CLI links. Skill installation alone does not provision the
+canonical CLI. Check `kanbanbrain --help` for the passthrough before runtime use.
+
+Use SourceHub first for fresh complete issue and linked-PR/check facts, scoped
+to the exact repository and issue. Record query time, freshness, returned counts
+and completeness. Cached summaries alone do not provide full checklists or
+linked-PR CI coverage. Missing or failed evidence is unknown, not proof of an
+empty checklist, no linked PR, or healthy CI.
+
+For unavailable cache facts, runtime issue reads, linked-CI GraphQL and existing
+comment lookup use the established `kanbanbrain gh --` budgeted passthrough.
+Budget skips and missing adapters never retry raw reads. Linked CI remains
+best-effort: unavailable CI data does not establish success. Maps use the
+requested bounded preview; reaching its limit does not establish a total count.
+The optional comment helper slurps all comment pages before selecting a marked
+comment; failed or malformed lookup evidence cannot authorize a new post.
+Existing auth-status checks stay local and actual post/update commands retain
+their existing controls. This routing grants no posting or mutation authority.
 
 ## When to use
 
@@ -45,7 +88,7 @@ layer that never changes the real numbers.
 ## Single-issue quest screen
 
 ```bash
-python3 tools/quest_log.py &lt;issue-number&gt; --repo &lt;owner/repo&gt;
+python3 scripts/quest_log.py &lt;issue-number&gt; --repo &lt;owner/repo&gt;
 ```
 
 Options:
@@ -53,16 +96,25 @@ Options:
 - `--shape {zork,roguelike,mud}` — which renderer to use (default `zork`). All
   three read the exact same underlying data; only the presentation differs.
 - `--flavor` — ghostwrite 2-3 sentences of narration via the local Ollama
-  fanout (`skills/ollama-code-agents`). Best-effort: silently falls back to
+  fanout (`skills/ollama-code-agents` in the workstation-kit checkout). Falls back to
   no narration (with a stderr note) if no local Ollama agent is reachable.
+  Requires `--ollama-config PATH`. There is no default runtime profile:
+  without it, no narration is attempted and no host is contacted.
+- `--ollama-config PATH` — explicit Ollama runtime profile JSON for
+  `--flavor`, `--dialogue` and `--doctor` (for example
+  `skills/ollama-code-agents/references/polyhydra-ollama-agents.json`, the
+  operator inventory in the workstation-kit checkout). The Ollama fanout
+  script and example profile are outside the copied Quest Log skill.
   Never touches the real score/percent/blocked values.
+- `--narrator {zork,guide}` — narration persona for `--flavor`/`--dialogue`;
+  `guide` uses a wry, mock-encyclopedic Guide voice.
 - `--color {auto,always,never}` — ANSI color (default `auto`, detects a TTY).
 - `--points-per-item N` — XP awarded per checklist item (default 10).
 
 ## Multi-issue dungeon map
 
 ```bash
-python3 tools/quest_log.py --map --repo &lt;owner/repo&gt; --limit 20
+python3 scripts/quest_log.py --map --repo &lt;owner/repo&gt; --limit 20
 ```
 
 Scans open issues and renders them together, sorted blocked-first then
@@ -75,11 +127,16 @@ just have no checklist to measure.
 
 ## Safety
 
-- Read-only against GitHub (`gh issue view` / `gh issue list`) and the local
-  Ollama fanout script. Never writes to the issue, never applies changes.
+- `scripts/quest_log.py` renders issue and CI data read through the budgeted
+  adapter.
+- `scripts/quest_log_post_comment.py` creates or updates a GitHub issue comment.
+  `scripts/quest_log_watch.py` writes local watch state and can send Discord
+  notifications. Use those helpers only with separate authorization.
 - `--flavor` sends the issue title, percent, and a preview of remaining item
-  text to a local Ollama endpoint (not a cloud API) — do not use `--flavor`
-  on issues containing secrets or sensitive content in their title/checklist.</pre>
+  text to the Ollama endpoints in the profile passed with `--ollama-config` (not a
+  cloud API; there is no default profile) — do not use `--flavor`
+  on issues containing secrets or sensitive content in their title/checklist.
+</pre>
     </details>
   </section>
 

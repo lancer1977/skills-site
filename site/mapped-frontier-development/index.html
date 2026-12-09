@@ -12,7 +12,7 @@
 
   <p class="eyebrow"><a href="/">Polyhydra Skills</a> &nbsp;/&nbsp; GitHub &amp; Delivery</p>
   <h1>mapped-frontier-development</h1>
-  <p class="tagline">Plan and execute issue-backed work with Mapped-Frontier Development (MFD), also called STDD. Use when a request mentions MFD, Mapped-Frontier, STDD, Phase 0, a build packet, an approval brief, or when a material product, architecture, security, deployment, or operational change needs durable scope and evidence before implementation. Ported from a Codex plugin — GitHub/issue-based, not tied to any Codex-specific tooling.</p>
+  <p class="tagline">Plan and execute issue-backed work with Mapped-Frontier Development (MFD), also called STDD. Use when a request mentions MFD, Mapped-Frontier, STDD, Phase 0, a build packet, an approval brief, or when a material product, architecture, security, deployment, or operational change needs durable scope and evidence.</p>
   <div class="badges"><span class="badge">GitHub &amp; Delivery</span></div>
   <hr class="rule" />
 
@@ -28,41 +28,337 @@ EOF</pre>
     <h2>Full source</h2>
     <details>
       <summary>SKILL.md — copy everything inside</summary>
-      <pre># Mapped-Frontier Development
+      <pre>---
+name: mapped-frontier-development
+description: Plan and execute issue-backed work with Mapped-Frontier Development (MFD), also called STDD. Use when a request mentions MFD, Mapped-Frontier, STDD, Phase 0, a build packet, an approval brief, or when a material product, architecture, security, deployment, or operational change needs durable scope and evidence.
+---
+
+# Mapped-Frontier Development
 
 Use MFD to make the approved product boundary explicit before substantial
-implementation, then prove delivery against that boundary. This process is
-tool-agnostic: it runs on GitHub issues/PRs and plain files, so it works the
-same way under Claude Code as it did under Codex.
-
-Phase 0 and its R-numbers are one axis among several that get conflated
-across projects (version, tier, delivery phase, task state) — see the
-`ubiquitous-language` skill for how they relate and don&#x27;t overlap.
+implementation, then prove delivery against that boundary.
 
 ## Start with the authority
 
 1. Identify or create the owning GitHub issue before planning implementation.
-2. Read repository-local `AGENTS.md` / `CLAUDE.md` files and the canonical
-   standard named in `references/canonical-sources.md`.
-3. Copy `assets/mapped-frontier-build-packet.md` for new Phase 0 work.
-4. For small changes, record the rationale for the small-change path on the
-   issue. Do not silently bypass MFD when behavior, risk, or scope is material.
+2. Read repository-local `AGENTS.md` files and the canonical standard named in
+   `references/canonical-sources.md`.
+3. Copy the bundled build-packet asset for Phase 0 work. The bundled assets are
+   versioned product assets; their provenance records the immutable Dev Forge
+   migration source and the pinned C# core release.
+4. A change is material when it is an architecture, security, or product fork.
+   Material changes need a Phase 0 packet or decision picker. Routine work takes
+   the small-change path: a one-line issue that records the rationale. Do not
+   silently bypass MFD when a change is material.
+
+## Project type and starter set (Phase 0 gate)
+
+Every Phase 0 packet declares its project type in the packet&#x27;s
+`## Project type and starter set` section, using exactly one id from
+workstation-kit `standards/repo-shape/v1/shapes.yaml`. Reference the id and the
+catalog revision; never copy the catalog.
+
+- The type&#x27;s starter set (repo layout, required files, image set) is Phase 0&#x27;s
+  first deliverable. A packet does not pass the Phase 0 gate until the starter
+  set exists in the repo. Placeholder images (for example `game-art-packs`
+  `outline-placeholder-icons`) are enough to pass; real art can follow later.
+- A packet for an existing repo lists only the gaps from `repo-shape check` for
+  the declared type, not the full greenfield set, and closes every required gap
+  before the gate.
+- Only projects with UI or media requirements need image starters. Headless
+  API, nonpublic service, library and CLI projects record `Not applicable` with
+  a reason; a public graphical UI may not.
+- `python3 tools/mfd_starter_gate.py &lt;facts.json&gt;` gives a deterministic
+  pass or blocked result for the recorded facts (fixtures in
+  `tests/fixtures/project-type-starter-set/`). Consumer digests of this rule
+  are synced by workstation-kit milestone 37, not here.
+- A starter-set pass does not imply UI-proof readiness. UI-proof readiness is
+  declared separately in the packet&#x27;s `## UI proof` section (see &quot;UI proof-readiness
+  before brief composition&quot;), and placeholder starter images do not satisfy it.
+
+## Project evidence package
+
+For application projects, use `references/project-evidence-package.md` and copy
+`assets/project-evidence-package/README.md`. One project can span repositories;
+one repository can host several projects. Link storyboard/concept, screen
+inventory, immutable design decisions, versioned actual captures and historical
+gaps without treating media as approval. This is draft additive policy under
+#43; capture tooling remains with workstation-kit #831 and Core enforcement with
+#37. Preserve private/public separation and existing #27 catalog authority.
+
+## Project goals and execution handoff
+
+Use `references/project-goals.md` and the project-package `goal.md` template for
+stable project-owned goals, optional milestone/delivery links, cross-project
+dependencies and outcome evidence. MFD product approval is separate from
+Workstation Kit RMD execution approval/per-run authority and observed session
+state. Reuse existing packet and ledger; unresolved session linkage stays explicit.
+
+## Demo Contract companion
+
+For milestone demos, use the [guide and checklist](references/demo-contract.md)
+and copy [assets/mfd-demo-contract.md](assets/mfd-demo-contract.md). Record each
+milestone&#x27;s automated / recorded / evidence-only / not-applicable disposition,
+reason and owner; separate execution method from recorded/live presentation.
+Select adoption explicitly after the pilot. Keep the existing Verification
+Strategy and project screen/state IDs authoritative. Passing behavior is not
+verified presentation; Whiteboard is optional and needs separate authority.
+These template/package checks do not enforce consumer contracts in Core.
+
+## External setup (deployment-bearing Phase 0)
+
+When Phase 0 covers a deployed service, copy `assets/external-setup/` and walk
+`checklist.md`; each item is tiered `auto`, `agent-prepares-human-completes` or
+`gated`. Record owners and references in a packet shaped like
+`input.example.json` and check it with
+`python3 assets/external-setup/validate.py --input &lt;packet&gt;.json`. The packet
+holds reference names (`*_REF`, `*_NETWORK`), never secret values. Ported from
+the dev-forge website-deployment kit (#40); there is no generator.
+
+Run this external-setup preflight before the first edit in a Phase 0 that
+touches deployment. Batch every `human-must-perform` and `approval-required`
+item into one owner handoff; do not interrupt the owner once per item. Tier
+assignments for identity and trust-boundary items are an operator call; do not
+change them.
 
 ## Phase 0 and approval
+
+### Merge authority and project profile
+
+Phase 0 approval alone does not authorize a merge. Phase 0 approval plus a
+valid `.mfd/project.yaml` (v3, or legacy v2) `merge_policy`, with every required check passing
+on the current PR head, pre-authorizes agents to merge ordinary validated PRs
+into the declared integration branch (`dev`). The profile must declare required
+CI checks and test tiers. This authority excludes changes touching secrets,
+authentication or authorization, security, production infrastructure,
+deployment, or release promotion; each requires the owner&#x27;s explicit OK. Every
+promotion to protected `main` also requires the owner&#x27;s explicit OK and a green `dev` smoke test.
+
+Merge bar: merge a PR into the integration branch (`dev`) without asking
+when the PR is current with `dev`, links its issue (`Refs #N`), required checks and tests
+pass, validation is recorded, there are no unresolved review threads or P0/P1
+findings, and the head SHA is recorded. Then report the merge. The integration
+branch must stay green: required `pull_request` checks remain the merge gate;
+after merging, dispatch integration CI when immediate confirmation is needed,
+otherwise the next daily run covers it. Fix or revert a red integration run
+before any other merge. Auth, security, secrets, CI infrastructure,
+production infrastructure, deployment, and release changes always need
+Christopher&#x27;s explicit OK.
+
+Issue lifecycle ([docs/mfd/issue-lifecycle.md](https://github.com/lancer1977/mapped-frontier-development/blob/dev/docs/mfd/issue-lifecycle.md)): PRs into `dev` link
+their issue with `Refs #N`, not `Closes #N` (the issue-link check accepts
+either, so older PRs still link, but new `dev` PRs use `Refs`). After QA passes
+in `dev`, the issue is closed as completed with the label `pending-main`. The
+`dev`-to-`main` promotion PR lists every `pending-main` issue it carries; after
+it merges to `main` and `main` is re-tested, each swaps `pending-main` for
+`released`. A failed `main` re-test reopens the issue and adds
+`main-regression`. The re-test gate is manual for now: the label swap fires on
+the `main` merge, and a regression is reopened by hand or by a QA agent. A
+milestone closes only when all of its issues are closed and none still carry
+`pending-main`.
+
+Codex review: there is no Codex review on PRs into `dev`; they merge on the
+merge bar alone. Every PR from `dev` to `main` gets an `@codex review` comment,
+and P0/P1 findings from that review block promotion to `main`. This is separate
+from current-head CI and required checks, which stay required evidence.
+
+Merge-policy overrides are optional and add-only. Absent means the rules above
+apply unmodified. An override may name a different integration branch (never
+`main`, `master`, or a release/production branch), add required checks,
+require more test tiers (never drop `unit`), set auto-merge to no, list extra
+path globs that need explicit approval, require additional review, and add
+Codex review restrictions. It can never weaken or disable the required
+`@codex review` on every `dev`-to-`main` PR or its P0/P1 blocking, the
+always-approval categories (auth, security, secrets, production infrastructure,
+CI infrastructure, deployment, release), or the `unit` tier.
+
+Drift and replan: when Christopher&#x27;s own libraries (`PG.Core.Maui` and other
+`lancer1977` / `Polyhydra-Games` packages) ship a new version, bots add the
+bump to the project&#x27;s MFD packet and open a tracking issue automatically, with
+no need to ask, then work it to the full merge bar. Scope changes, new
+milestones, and third-party major-version upgrades still go to Christopher as
+a decision before implementation. The version-update monitor hook is a TBD
+placeholder (event source not yet wired; Agent Tools Bot is drafting that
+packet).
+
+Dev auto-deploy: projects with a dev site auto-deploy to dev from CI/CD on push
+or merge to `dev`, with no manual `workflow_dispatch` or approval (or N/A: no
+dev site). Main and prod deploys need Christopher&#x27;s explicit decision. This
+contract grants no new deployment authority by itself; new deploy secrets go
+through Security Bot, and secrets are never printed or invented.
+
+The project profile lives at `.mfd/project.yaml`. The current shape is v3 (shown below); this is the legacy v2 shape, which is still read:
+
+```yaml
+schema_version: 2
+merge_policy:
+  integration_branch: dev
+  protected_branch: main
+  required_checks: [&quot;Build&quot;, &quot;Unit tests&quot;] # Replace with actual CI check names.
+  test_tiers:
+    unit:
+      command: &quot;&lt;unit test command&gt;&quot;
+      required_for: [dev, main]
+    smoke:
+      command: &quot;&lt;dev smoke test command&gt;&quot;
+      required_for: [main]
+  require_pr_tests: true
+  test_paths: [&quot;tests/**&quot;, &quot;**/*_test.*&quot;]
+  escalate_paths: [&quot;**/secrets/**&quot;, &quot;**/auth/**&quot;]
+  escalate_labels: [&quot;security&quot;, &quot;deployment&quot;]
+```
+
+`test_tiers` may define `unit`, `integration`, `automation`, and `smoke`;
+each entry names its executable `command` and the branches in `required_for`
+(`dev`, `main`, or both). `required_checks` lists real CI check names. Escalation
+paths and labels identify changes that need owner review; the sensitive classes
+above always require explicit owner OK regardless of profile configuration.
+
+The v3 profile shape:
+
+The current profile shape is mfd-project/3 r1 (`schema_version: 3`), which adds a required `portfolio` block (`repository`, `projects`, `shape.kind`) and keeps `merge_policy` unchanged; `schema_version: 2` is still read as legacy, with warning `MFDP3100`.
+
+```yaml
+schema_version: 3
+portfolio:
+  repository: owner/name
+  projects:
+    - id: my-project
+      role: app
+  shape:
+    kind: app
+merge_policy:
+  integration_branch: dev
+  protected_branch: main
+  required_checks: [&quot;Build&quot;, &quot;Unit tests&quot;] # Replace with actual CI check names.
+  test_tiers:
+    unit:
+      command: &quot;&lt;unit test command&gt;&quot;
+      required_for: [dev, main]
+    smoke:
+      command: &quot;&lt;dev smoke test command&gt;&quot;
+      required_for: [main]
+  require_pr_tests: true
+  test_paths: [&quot;tests/**&quot;, &quot;**/*_test.*&quot;]
+  escalate_paths: [&quot;**/secrets/**&quot;, &quot;**/auth/**&quot;]
+  escalate_labels: [&quot;security&quot;, &quot;deployment&quot;]
+```
+
+`portfolio.shape.kind` is one of: app, library, service, integration, infrastructure, docs, other. The frozen spec is at &lt;https://github.com/lancer1977/mapped-frontier-development/blob/dev/contracts/project/v3/SPEC.md&gt;.
+
+Until mapped-frontier-core#42 lands, validate a v3 profile with `python3 -I tools/mfd_project_v3.py check .mfd/project.yaml` from an MFD checkout.
+
+Merge condition for `dev`: A PR qualifies only if (1) it adds or updates tests covering the behavior it changes, or states why none apply (pure docs or pure config), and (2) the PR gate runs the profile&#x27;s general `unit` tier with every required check green on the current head. Both `require_pr_tests` (bool) and `test_paths` (list of globs) are required `merge_policy` keys in `schema_version: 2` and `schema_version: 3`; a profile missing either is invalid. A gate uses `test_paths` to verify that the PR touched matching test files. When `require_pr_tests` is `false`, the agent records the covering tests, or why none apply, in the PR body.
 
 - Map intent, existing behavior, journeys and failure states, UI proof where
   applicable, technical/security/data/operational boundaries, verification,
   delivery, rollback, and unresolved decisions.
+- For frontend work, create or update one versioned living-artifact page before
+  approval. It is the human-reviewable UI-proof authority: pin it from the
+  packet or approval brief with an immutable permalink/revision, then record
+  the chosen design authority and shared stylebook/design-system decision,
+  surface/state coverage, supporting proof references, interaction,
+  accessibility and reconstruction expectations, and explicit exclusions.
+  Screenshots support that page; they do not replace it. For a public-facing
+  application, begin the living artifact from
+  `assets/public-app-product-profile/`:
+  lead with the north star and user outcome, make features and proposed screens
+  tangible, and link the semantic stylesheet and delivery-coverage checklist.
+  Pin the profile&#x27;s immutable revision and digest in the packet. A screenshot
+  may illustrate a proposed layout, but cannot substitute for its accessible
+  narrative, interaction expectations, and delivery evidence. Work without a
+  graphical/frontend UI records `Not applicable` with a reason and does not
+  create a frontend artifact.
+- Declare exactly one baseline mode before using existing UI as evidence:
+  `live-baseline` when the running product is trustworthy and capturable,
+  `reconstruction` when the product is unavailable or no longer represents
+  intent, or `greenfield` when no meaningful implementation exists.
+- For reconstruction work, inventory routes and entry points, pages and
+  components, view models and bound behavior, commands, roles, services,
+  integrations, and applicable operational states. Treat code as functional
+  evidence, historical screenshots as context, and proposed images as candidate
+  authority; none of those classifications imply human approval.
+- Give every discovered surface a `retain`, `redesign`, `merge`, `split`,
+  `relocate`, or `retire` disposition. Map every material capability to a
+  future surface and proof/state, or record an explicit retirement decision.
+  Missing coverage blocks Phase 0 approval.
 - Record runner capability and trust needs. Distinguish deterministic local
   validation, runner-backed CI, and live-host proof; require exact labels and a
   repository-scoped assignment or provisioning blocker, and never fall back to
   an unrelated repository runner.
 - Map each durable requirement to a scenario and validation.
-- Submit one approval brief (`assets/mapped-frontier-approval-brief.md`) on the
-  owning issue that names an immutable packet revision. Do not treat a moving
-  branch, chat summary, or a card status as approval evidence.
+- Add one Verification Strategy for every packet. Every feature-shaped
+  requirement maps to its applicable unit, integration/contract,
+  end-to-end/consumer, and post-build live-smoke layers. Libraries require unit
+  and consumer-contract/install proof; websites and apps require an end-to-end
+  happy path plus a post-build live browser/device/app smoke. Record Not
+  applicable only with a precise reason, owner, and replacement evidence.
+  “100%” means complete coverage of declared requirements and applicable happy
+  paths, not an arbitrary line-coverage percentage.
+
+### UI proof-readiness before brief composition
+
+Before composing an approval brief, settle the packet&#x27;s single `## UI proof`
+declaration and any evidence route that is still open. Ask only a genuinely
+unresolved route; do not re-ask settled facts and do not add a redundant
+no-UI or settled-authority picker.
+
+- If the scope clearly has no graphical or frontend UI, record
+  `Declaration: not-applicable` with one reason naming the scope evidence
+  checked, and one owner. Do not ask a route question. Omit the governed
+  table, UI rows, color fields, and UI artifact references; technical and
+  source inventory stay allowed.
+- If UI proof applies, the route is per governed surface: `generate`,
+  `capture`, or `supply`. Ask only for surfaces whose candidate is not already
+  settled by a named approved immutable reference. Use the host&#x27;s native picker
+  when exposed; otherwise offer at most three lettered choices. Generation is
+  one optional route, never mandatory; capture and supply are equally valid.
+- The declaration is exactly one of `not-applicable`, `existing-authority`, or
+  `candidate-generation`. Historical-only inputs use `candidate-generation` with
+  a plan, never `existing-authority`.
+- Generated, captured, or supplied artifacts stay `candidate` or `not-approved`
+  until a human decision names their immutable locator and bare SHA-256. Never
+  mark a candidate, historical, or implementation row approved, and never
+  treat a gap as approval.
+- The brief summarizes the declaration, each row&#x27;s class, approval status,
+  viewport and state coverage, gaps with owner and status, and immutable
+  references, and creates no approval. Field contract and ownership:
+  `references/project-evidence-package.md` (#43 reference; #11 owns the
+  companion and design dictionary; #37 owns the declaration and row packaging).
+
+Core warning: the proof-readiness semantic rules are Core-owned and are not enforced by pinned Core 1.3.0. This guidance is not Core validation, and no Core diagnostic is claimed here.
+
+Boundary (verbatim): Candidate proofs are not approved. Visual approval requires human review against the cited proof. Screenshots and schema checks do not prove behavior, accessibility, authorization, persistence, live health, or visual fidelity.
+
+### Approval brief
+
+- Submit one approval brief on the owning issue that names an immutable packet
+  revision. Do not treat a moving branch, chat summary, or a card status as
+  approval evidence.
 - Do not start material implementation until the product owner records
   `Approved` for that immutable revision.
+
+## Review consequential sub-plans
+
+- Use `plan-review-gate` before packet freeze when a sub-plan materially changes
+  architecture, authentication, authorization, privacy, security, persisted
+  data, migration, retention, deployment, availability, cost, accessibility,
+  operations, or crosses repository, runtime, data, or team ownership.
+- Also use the gate when credible approaches have consequential unresolved
+  tradeoffs or the product owner explicitly requests independent alternatives.
+- Keep one owning Phase 0 packet and one product-owner approval. Analysts advise;
+  they do not approve scope. Promote only the conductor synthesis.
+- Record `Not required` with a concise rationale for ordinary bounded work.
+- For independently meaningful large-project sub-packages, freeze one context
+  packet per sub-package and reconcile every synthesis across shared contracts,
+  trust and data boundaries, dependencies, rollout, rollback, cost, and proof.
+- Passed evidence may enter the packet. Degraded evidence requires at least two
+  valid analysts and a disclosed limitation. Decision-needed, blocked, stale,
+  incomplete, mutable, or unreconciled evidence cannot support approval.
+- Material changes to reviewed requirements, constraints, evidence, ownership,
+  boundaries, or acceptance criteria invalidate the synthesis and require a rerun.
+- Keep secrets, credentials, private customer information, and unnecessary
+  personal data out of frozen packets and retained reports.
 
 ## Execute and close
 
@@ -70,35 +366,91 @@ across projects (version, tier, delivery phase, task state) — see the
   focused deviation brief when a user-visible, API, auth, data, security,
   deployment, rollback, availability, cost, or accessibility boundary changes.
 - Keep GitHub as the authority for issues, PRs, reviews, CI, merges, releases,
-  and delivery state. If this repository has its own higher-precedence DevOps
-  contract (e.g. a GitHub-Kanban policy in `AGENTS.md`/`CLAUDE.md`), that takes
-  precedence for infrastructure, security, deployment, GitOps, and service work.
-- Use the repository&#x27;s normal exact-head review, CI, release-authority, and
-  live-verification gates. Phase 0 approval never authorizes merge, deployment,
-  issue closure, secret access, or a production-success claim.
+  and delivery state. Preserve the Global DevOps GitHub-Kanban Contract as the
+  higher-precedence rule for infrastructure, security, deployment, GitOps, and
+  service work.
+- Delivery runs at two speeds, defined in [two-speed/v1](https://github.com/lancer1977/workstation-kit/blob/dev/standards/two-speed/v1/STANDARD.md) and [ci-tier/v1](https://github.com/lancer1977/workstation-kit/blob/dev/standards/ci-tier/v1/STANDARD.md). A PR into `dev`
+  needs Tier 1 checks (build, unit tests, lint, fast secret scan) green on the
+  current head, plus the PR-tests condition: tests covering the behavior it
+  changes, or a stated reason none apply. No per-PR live smoke test,
+  screenshot, or required review is demanded. There is no Codex review on PRs
+  into `dev`; every `dev`-to-`main` PR gets `@codex review`. Those gates sit at the milestone promotion (`dev` to `main`).
+- Integration CI follows [daily-if-changed CI cadence](https://github.com/lancer1977/mapped-frontier-development/blob/dev/docs/mfd/ci-cadence.md): one daily `schedule` plus `workflow_dispatch`, no integration-branch push CI, and a green skip when HEAD matches the last successful same-workflow branch SHA. Required PR checks stay on `pull_request`; contract tests run in non-skipped integration CI. Each repository rollout needs Christopher&#x27;s explicit OK.
+- Phase 0 approval alone does not authorize merge; approval plus a valid
+  project merge policy and passing required current-head checks pre-authorizes
+  ordinary validated PRs into `dev`. The approval does not authorize
+  deployment, issue closure, secret access, or a production-success claim.
+  Changes touching protected classes, and every promotion to `main`, still
+  require the owner&#x27;s explicit OK.
+- Milestone promotion (`dev` to `main`) requires a multi-agent retrospective
+  over the cumulative `dev`-vs-`main` diff with findings fixed or ticketed, a
+  green `dev` smoke test, a golden-path live check for every shipped
+  feature-shaped requirement, screenshots for UI, full Tier 2 CI, and the
+  owner&#x27;s approval. Green CI or passing unit tests alone are not sufficient
+  evidence for the live check: actually exercise the built behavior with a tool
+  capable of driving the real target, such as browser automation for web
+  surfaces or the applicable device or emulator for device-targeted features.
+  Record what was exercised and the resulting evidence; a requirement with no
+  live surface records `Not applicable` with a reason instead of a silent skip.
+- Approval to merge into `main` (or any deploy branch) names the repository,
+  the target branch, and the exact head SHA, and is void if the head changes;
+  it must then be given again.
+- Worker-to-milestone acceptance and milestone-to-integration promotion are
+  distinct merge targets. Each needs recorded authority naming the repository
+  and target, current base and head evidence, exact-SHA validation, and
+  resolved blocking findings. Authority for one target does not authorize the
+  other.
+- Say which state a report describes. &quot;Done&quot; means merged green into `dev`
+  with QA passed there: the issue is closed as completed with `pending-main`.
+  &quot;Shipped&quot; (`released`) means promoted to `main` after the milestone
+  retrospective and QA, and `main` re-tested.
+- Per-repository standards (for example `testing@v1`) are declared in
+  `.devstudio/agent-policy.yaml` under `standards: {&lt;name&gt;: {version, mode}}`
+  with `mode` of `warn` or `block`; see [testing@v1](https://github.com/lancer1977/workstation-kit/blob/dev/standards/testing/v1/STANDARD.md). `.mfd/project.yaml` carries no `standards:` key in either `schema_version: 3` (current, mfd-project/3 r1) or `schema_version: 2` (legacy).
 - Reconcile the approved map against the exact PR, validation, deployment/live
   evidence where applicable, deviations, rollback evidence, and deferred
   follow-ups before declaring work complete.
-
-## Presentation
-
-Every Phase 0 packet also gets a short presentation, not just the packet
-and brief — see `references/presentation-workflow.md` for what goes in it,
-when to draft it, and the default format (a self-contained HTML deck
-published via the Artifact tool, built with real content and real project
-imagery, never lorem or generic stock art). This is a local practice
-layered on top of the canonical MFD product, not part of it.
 
 ## Resources
 
 - `assets/mapped-frontier-build-packet.md` — copy for a new Phase 0 packet.
 - `assets/mapped-frontier-approval-brief.md` — copy for the issue decision.
+- `assets/mfd-verification-strategy.md` — copy to define layered happy-path proof.
+- `assets/public-app-product-profile/` — copy for every public-facing application.
 - `references/canonical-sources.md` — canonical policy and source ownership.
-- `references/presentation-workflow.md` — presentation companion for every
-  Phase 0 packet (local addition, non-canonical).
-- `provenance.json` — hashes proving the bundled templates match their
-  immutable source revisions from the original `mapped-frontier-development`
-  and `mapped-frontier-core` repos.</pre>
+- `../plan-review-gate/` — independently triggerable consequential-plan review.
+- `../../provenance.json` — hashes proving bundled templates and the C# tool
+  match their immutable sources.
+
+## Default-view visibility and UI planning (MFD #219)
+
+For user-facing work, QA on `dev` passes only when the change is reachable from
+the product&#x27;s default entry point, with no fixture query strings and no
+default-off flags, and the PR carries screenshot or render evidence. Until
+then keep the issue open with `needs-visibility-check`; do not close it with
+`pending-main`. Remove `needs-visibility-check` after this gate passes. Non-UI
+or headless work records **Not applicable** with a reason; the gate does not
+apply. This is an additive QA-on-dev gate for user-facing work, not a full
+Tier 2 live-smoke requirement for every dev PR. Promotion retains its Tier 2
+requirements and existing `pending-main`, `released`, `main-regression` rules.
+
+Plan and freeze the UI home (route, nav entry, mount option) alongside the data
+contract before implementing a user-facing feature. Record a
+`mfd-ui-surface/1` r1 document (`contracts/ui-surface/v1`, unreleased-draft in
+this repository) next to that data contract. A component cannot merge without
+a planned home. Schema validity alone does not prove the component is mounted.
+
+After a separately authorized `dev`-to-`main` promotion, the user&#x27;s running
+instances must be redeployed under the applicable deployment authority and
+verified by revision. Record each instance&#x27;s observed commit SHA and the
+promoted SHA, with the verification time and evidence. Closing an issue or
+swapping to `released` is not a production-success claim and grants no deploy
+authority. Missing authority leaves deployment/verification pending, never
+silently claimed complete.
+
+Motivation: [lancer1977/HydraTerm #1005](https://github.com/lancer1977/HydraTerm/issues/1005)
+and [#1012 — Make shipped UI visible in default dogfood view](https://github.com/lancer1977/HydraTerm/issues/1012).
+</pre>
     </details>
   </section>
 
