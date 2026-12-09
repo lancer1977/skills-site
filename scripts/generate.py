@@ -22,6 +22,12 @@ def load_json(name):
         return json.load(f)
 
 
+def load_excluded_sources():
+    """Named source dirs whose known-malformed SKILL.md is tolerated (see
+    excluded_sources.json). Keys starting with '_' are comments."""
+    return {k: v for k, v in load_json("excluded_sources.json").items() if not k.startswith("_")}
+
+
 def parse_skill_md(path):
     text = path.read_text()
     if not text.startswith("---"):
@@ -230,6 +236,18 @@ def main():
 
     categories = load_json("categories.json")
     redacted = load_json("redacted.json")
+    excluded = load_excluded_sources()
+
+    # An excluded name that is also classified would silently drop a published
+    # page when its broken source is skipped, so refuse that combination.
+    classified_and_excluded = sorted(set(excluded) & set(categories))
+    if classified_and_excluded:
+        print(
+            "ERROR: excluded_sources.json names classified skill(s): "
+            + ", ".join(classified_and_excluded),
+            file=sys.stderr,
+        )
+        sys.exit(1)
 
     # Scan and parse every source before touching the output directory, so a
     # malformed source never leaves a wiped or partial site/ behind.
@@ -242,6 +260,9 @@ def main():
         try:
             parsed.append(parse_skill_md(skill_md))
         except Exception as e:
+            if d.name in excluded:
+                print(f"EXCLUDED {d.name}: known-malformed source ({type(e).__name__}); see excluded_sources.json")
+                continue
             malformed.append(f"{skill_md}: {type(e).__name__}: {e}")
 
     if malformed:

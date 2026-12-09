@@ -28,7 +28,12 @@ EOF</pre>
     <h2>Full source</h2>
     <details>
       <summary>SKILL.md — copy everything inside</summary>
-      <pre># Sage code index
+      <pre>---
+name: sage-code-index
+description: Search Sage&#x27;s code index before doing an ad-hoc repository sweep. Use when asked &quot;find duplicate logic&quot;, &quot;does this pattern exist elsewhere&quot;, &quot;what touches X across my repos&quot;, or whether code should be reused or consolidated across repositories.
+---
+
+# Sage code index
 
 Use Sage first for cross-repository code questions. It preserves indexed source
 provenance and avoids a broad, slow grep over every checkout.
@@ -39,8 +44,11 @@ provenance and avoids a broad, slow grep over every checkout.
    `list_memories` to recover prior indexing notes, crawl summaries, and earlier
    duplicate investigations. Query with the behavior, symbol, and domain terms
    from the request rather than a generic phrase.
-2. Search the authenticated Sage knowledge service with
-   `GET /knowledge/search?query=&lt;terms&gt;&amp;topic=code&amp;limit=&lt;n&gt;`. Keep the
+2. Search Sage knowledge with the `search_knowledge` MCP tool when the Sage MCP
+   server exposes it: `search_knowledge(query=&lt;terms&gt;, topic=&quot;code&quot;, limit=&lt;n&gt;)`.
+   It is read-only and uses a scoped client; do not use the admin key for
+   routine reads. Raw HTTP `GET /knowledge/search?query=&lt;terms&gt;&amp;topic=code&amp;limit=&lt;n&gt;`
+   with the admin key is an admin/debug fallback only. Keep the
    returned citations, document namespace (repository), source, location, and
    provenance with the finding.
 3. For duplicate-logic questions, compare only hits from different namespaces.
@@ -65,7 +73,8 @@ provenance and avoids a broad, slow grep over every checkout.
   code claims.
 - Do not claim that two implementations are duplicates solely from retrieval
   score. Present the evidence and call them candidates when behavior has not
-  been reviewed.</pre>
+  been reviewed.
+</pre>
     </details>
   </section>
 

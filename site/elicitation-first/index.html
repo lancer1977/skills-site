@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>elicitation-first — Polyhydra Skills</title>
-<meta name="description" content="Use when deciding how to put a choice to the operator, or when a turn is ending for any reason — render real forks as native single-tap pickers, close every handback in selectable options instead of p">
+<meta name="description" content="Operational MAID picker mechanics (policy is the maid standards entry): present real operator decisions and execution paths (terminal run, live walkthrough, checklist) in the host&#x27;s native picker or a">
 <link rel="stylesheet" href="/assets/style.css">
 </head>
 <body>
@@ -12,7 +12,7 @@
 
   <p class="eyebrow"><a href="/">Polyhydra Skills</a> &nbsp;/&nbsp; Agent Workflow</p>
   <h1>elicitation-first</h1>
-  <p class="tagline">Use when deciding how to put a choice to the operator, or when a turn is ending for any reason — render real forks as native single-tap pickers, close every handback in selectable options instead of prose, and recognize the cases where asking mid-task is wrong.</p>
+  <p class="tagline">Operational MAID picker mechanics (policy is the maid standards entry): present real operator decisions and execution paths (terminal run, live walkthrough, checklist) in the host&#x27;s native picker or a short text fallback, and end each handback with next steps plus Stop here, without interrupting authorized work.</p>
   <div class="badges"><span class="badge">Agent Workflow</span></div>
   <hr class="rule" />
 
@@ -28,142 +28,292 @@ EOF</pre>
     <h2>Full source</h2>
     <details>
       <summary>SKILL.md — copy everything inside</summary>
-      <pre># Elicitation First
+      <pre>---
+name: elicitation-first
+description: &quot;Operational MAID picker mechanics (policy is the maid standards entry): present real operator decisions and execution paths (terminal run, live walkthrough, checklist) in the host&#x27;s native picker or a short text fallback, and end each handback with next steps plus Stop here, without interrupting authorized work.&quot;
+license: MIT
+metadata:
+  dev_forge.category: &quot;core-workflow&quot;
+  dev_forge.stability: &quot;core&quot;
+  hermes.tags: &quot;interaction, elicitation, checkpoints, operator, low-interruption&quot;
+---
 
-## Overview
+# Elicitation First
 
-This skill assumes you already know CLAUDE.md&#x27;s MAID section — the core
-interruption-cost-not-decision-weight rule, when to skip the picker, picker
-shape (recommended option, batching, describe what an option *causes*), and
-&quot;a picker is not approval.&quot; It does not re-derive any of that. What follows
-is the operational layer MAID doesn&#x27;t cover: how to render a choice on the
-specific host you&#x27;re on, the named failure modes to catch yourself making,
-and the exact shape a handback has to end in.
+MAID (Multiple-Choice Agentic Interface Development) policy has one canonical
+source: the `maid` entry in `standards/registry.yaml` (currently sourced from
+dev-forge `docs/experience/collaboration-contract.md`). This skill does not
+carry its own policy. When the registry entry and anything below disagree, the
+registry entry wins. What remains here is operational mechanics only: how to
+discover the host&#x27;s picker, shape a question, sequence blocking versus optional
+asks, offer execution paths, and run a picked track.
 
-## When to Use
+Use selectable questions when operator preference would materially change the
+outcome. First establish that a real decision exists, then choose a supported
+control and whether dependent work must wait. This skill does not override the
+current host&#x27;s tool restrictions or the user&#x27;s instructions.
 
-Use this skill whenever a turn is about to end — with a question, a decision
-point, or nothing more to say. It covers two situations, and the second
-applies every time, including when the task is fully specified and nothing
-is left to decide:
+## Decide whether to ask
 
-**A checkpoint mid-task**, whenever work reaches a fork the operator would
-plausibly want to steer:
+Ask when multiple materially different paths remain and the operator&#x27;s
+preference matters. Read available evidence before asking a factual question.
+Do not ask for reassurance, re-ask a settled choice, or present an obvious
+implementation step alongside inaction. Continue already-authorized work.
+Cost sets the threshold: a typed reply is expensive and belongs only at a
+genuine impasse, while a delivered native picker can be cheap but still
+interrupts. Prefer the permitted picker while its current-context delivery has
+not failed; after an unanswered timeout or undelivered result, use the recorded
+chat fallback below rather than treating tool presence as proof of delivery.
 
-- two or more materially different approaches remain open
-- scope, naming, ordering, or placement is genuinely ambiguous
-- operator preference would beat an agent guess
-- the next action crosses a protected boundary
+A native picker reduces the effort of answering; it does not remove the cost
+of interruption or make a false fork useful. A CLI picker may use arrow keys
+and Enter, while an app may offer clickable options.
 
-**Any handback**, unconditionally — a status summary, a progress report, or a
-finished task. See &quot;Every handback ends in selectable options&quot; below; do not
-skip it because the work is complete or nothing remains to decide.
+## Discover the current host&#x27;s capabilities
 
-For when *not* to elicit mid-task, see CLAUDE.md&#x27;s MAID section (&quot;Cheap is
-not free&quot;). Those exclusions govern a mid-task *checkpoint*, never a
-handback — a fully specified, already-decided task still ends with a picker
-when it&#x27;s done.
+Inspect the tools actually exposed in this session and their current usage
+rules. Tool availability, mode restrictions, schema, and response semantics
+are authoritative. A tool appearing in a list does not override a restriction
+that makes it unavailable in the current mode.
 
-## Rendering order
+| Surface | Candidate control | Routing rule |
+| --- | --- | --- |
+| Hermes (including Discord) | `clarify` with `questions[].choices` | Submit real decisions through the exposed picker instead of prose A/B labels. The host renders selectable controls; plain Markdown does not create buttons. Put options only in `choices`, recommendation first; batch independent questions and inspect delivery/response status. |
+| Claude Code | `AskUserQuestion`; browser walkthroughs via `claude-in-chrome` | Use when exposed and allowed; follow its actual schema and selection limits. Browser tools need a connected browser. |
+| Codex | `request_user_input` | Prefer for every real decision when the current mode allows it. Plan mode commonly supports it; some CLI builds can enable it in Default mode. |
+| Hosts exposing asynchronous input | `request_user_input_async` | Reserve for optional, non-urgent preferences while independent work continues, when its usage rules permit. |
+| Host without an allowed native picker | Concise lettered A/B/C text | Ask only at a genuine impasse; use real mutually exclusive paths, not a routine permission gate. Missing UI does not block authorized work. |
 
-Pick the cheapest rendering the surface supports.
+Do not assume one provider&#x27;s question count, option count, free-text behavior,
+or multi-select support applies to another. For example, a Codex host may
+limit a synchronous request to one through three questions with two or three
+options each, while an asynchronous host has a different schema. Follow the
+active tool declaration; omit an explicit &quot;Other&quot; when the host supplies it.
 
-| Rank | Rendering | Operator cost | Use |
-| --- | --- | --- | --- |
-| 1 | Host&#x27;s native picker | One tap, no keyboard | Default for every real fork |
-| 2 | Lettered **A**/**B**/**C** text | A typed reply | Where no picker exists: only at an impasse mid-task, or for any handback |
-| 3 | Rich interactive widget | A typed reply plus custom affordances | Rare |
+Before sending an A/B/C decision or handback menu in Hermes, inspect whether
+`clarify` is exposed and allowed **and the latest delivery result for the current
+chat/mode**. Try the permitted native picker when delivery is not yet known to
+have failed. Discord being a messaging surface, or lacking general Discord API
+tools, is not evidence that native choice buttons are unavailable.
 
-A native picker is any host-provided control that presents options the operator
-answers by selection rather than typing. Discover the host&#x27;s own tool and its
-limits before composing a question; do not assume another host&#x27;s tool name,
-question count, option count, or availability. Two examples, current at the time
-of writing and subject to change:
+After the first explicit undelivered result or timed-out unanswered batch,
+preserve the null responses and immediately show that same batch once as a
+concise chat fallback; do not spend another timeout retrying or rewording the
+picker. Keep the chat fallback for the unchanged delivery context, including
+when the operator asks to continue: a continuation request, newly discovered
+CLI metadata, a differently worded question, or the tool remaining exposed does
+not establish picker recovery or select an unanswered exception. If the operator
+answers the fallback, bind that answer to the original decision and resume its
+selected path. Re-test native UI only after delivery context changes or the
+operator requests it. This is a context-local fallback, not a permanent claim
+that a platform or tool cannot deliver pickers.
 
-- **Claude Code** — `AskUserQuestion`. One to four questions, two to four
-  options each, single- or multi-select, with an &quot;Other&quot; escape hatch supplied
-  automatically.
-- **Codex** — `request_user_input`. At most three questions with two or three
-  choices each, available only in Plan mode.
+Do not claim buttons were rendered until delivery is established. Silence,
+timeout and cancellation are not selections or authorization. Refresh affected
+live decisions after a long unanswered interval before offering the fallback;
+another actor may already have resolved them. Do not create a new question merely
+to demonstrate buttons when no genuine decision remains.
 
-If the host exposes no such control, drop to rank 2. Never invoke a picker tool
-by name without confirming the current host provides it.
+A feature flag in a local CLI is not evidence that this running session or a
+wrapper exposes the same tool. Do not switch modes, edit configuration, or
+invent a tool call merely to escape a current host restriction.
 
-Rank 3 deserves its own warning. A custom widget reintroduces the keyboard cost
-the native picker removes and rebuilds affordances the host already provides.
-Importance is not a reason to reach for it. Reach for it only when the decision
-genuinely needs a visual neither the picker nor prose can express, such as
-comparing rendered layouts.
+When explicitly setting up or testing Codex Default-mode questions, read
+[the Codex picker test procedure](references/codex-picker-smoke.md). It records
+a version-specific experiment, not a universal availability guarantee.
 
-## Anti-patterns
+When asked how pickers render on Discord, the Hermes desktop, IDEs or other chat
+platforms, or how to customise them (themes, desktop panes, pop-ups, a shared
+cross-agent question queue), read
+[picker surfaces and customisation](references/picker-surfaces.md).
 
-Each of these is a way of appearing to elicit without offering a decision.
+## Decide what can continue
 
-- **The permission gate.** Options that amount to an action and its absence,
-  offered as a rubber stamp for work already decided and under way. This is
-  `Done — continue` wearing a new control. If inaction is not a real candidate,
-  act. This is not a handback offering one genuine, undecided follow-up
-  alongside stopping — that is a real fork about whether new work happens next,
-  not permission for work already in motion; see the handback section below.
-- **The prose question.** Ending a turn with a question the operator has to
-  answer by typing, on a surface where a picker was available.
-- **The research substitute.** Asking what the repository already answers.
-- **The false fork.** Offering options when one is obviously correct. Choose it,
-  say you chose it, and continue.
-- **The re-ask.** Re-eliciting a decision already made in this session.
-- **The reassurance check.** Interrupting because confirmation would feel good.
-  The test is whether a fork exists, never whether it would feel safer to ask.
+**Blocking decision:** If the answer is required to choose the product or
+architecture, or to do the next dependent step correctly, keep dependent work
+pending until the operator responds. In Codex, prefer `request_user_input` when
+the current mode exposes it: its focused picker waits for the answer instead of
+placing a timed question behind the composer. Use another allowed blocking
+control, or the host&#x27;s required direct-question fallback, when it is not
+available. Continue unrelated authorized work if it is useful.
 
-## Beyond the standard picker shape
+**Optional preference:** If the host offers asynchronous input, ask once and
+continue independent work. Keep the question self-contained so the operator
+can answer later without reconstructing the transcript. Incorporate an answer
+when it arrives; do not treat a submitted question as an answer.
 
-CLAUDE.md&#x27;s MAID section covers the standard shape (recommended option
-labelled, describe consequences, batch up to the host&#x27;s limit). Two things it
-doesn&#x27;t cover:
+Codex TUI async questions may initially stay collapsed behind the composer and
+expire unless the operator opens them. Use them only when losing the unanswered
+question would not block or invalidate the task. Do not choose an async picker
+solely to keep the agent turn running.
 
-- Keep options mutually exclusive unless the question is explicitly
-  multi-select.
-- Make the question answerable without scrolling back through the transcript.
-- Never exceed the limit the active picker actually advertises — batching is a
-  way to spend one interruption instead of several, not a licence to construct
-  a request the host will reject.
+Give optional questions a reasonable opportunity for a response, following
+host timing rules. If proceeding without an optional answer is permitted,
+state the assumption when it affects the result. Silence, a preselected
+option, a timeout, or cancellation is never approval. Do not cross a required
+decision boundary because a timer elapsed.
 
-## Every handback ends in selectable options
+If asynchronous input is unavailable, do not simulate it with repeated polls,
+blocking shell prompts, or background terminal menus. Use an allowed native
+picker when the decision is worth interrupting for; otherwise make the
+supported reversible assumption and continue.
 
-Everything above decides *when* to interrupt. This decides the *form* of every
-return of control, which is a separate question — and it&#x27;s the one case the
-impasse restriction in Rendering order does not apply to: a handback always
-ends in options, lettered when no native picker is available.
+## Offer the lowest-friction execution path
 
-- When the work is complete and exactly one optional follow-up remains, offer
-  it alongside stopping. That two-choice picker is **not** the permission-gate
-  anti-pattern above: the operator is deciding whether new, undecided work
-  happens next, not rubber-stamping work already in motion.
-- With two or more follow-ups, say the work is done plainly and offer them,
-  with stopping among them, capped at the host&#x27;s own maximum (same cap as
-  &quot;Beyond the standard picker shape&quot; above). Prioritize the follow-ups that
-  matter most rather than exceed it; do not construct a request the host will
-  reject.
-- When no second genuine option exists — complete, blocked, or action-needed —
-  do not fabricate one. State the actual status plainly and stop; a
-  placeholder option is the same failure as a permission gate, just wearing
-  the rule&#x27;s shape. Do not report completion when the work is blocked: say
-  what is actually true.
-- This does not apply to a machine-readable output constrained by an external
-  schema or contract — a gate verdict, an API response, any payload another
-  program parses. Selectable options belong in what the operator reads, not in
-  a schema a strict consumer will reject for an unexpected field.
+Before handing the operator manual steps, rank how the step can be done:
 
-The failure this prevents: during a long autonomous run the handback degrades
-into a wall of prose, satisfying &quot;interrupt only at real forks&quot; while leaving
-the operator nothing to act on.
+1. **Agent runs it** through a CLI, API, or MCP tool. Default when low friction:
+   no new credentials, no fragile scraping, no setup costing more than the task.
+2. **Agent drives it live in a browser** while the operator types passwords and
+   MFA. Use for a web-console flow with no clean CLI or API, or when the
+   terminal path needs more setup than the clicks.
+3. **Operator follows a checklist.** Only when neither is available: no browser
+   connected, a physical action, or the operator asked for it.
 
-## Expected Output
+When the next step touches a web UI and path 1 is not low friction, offer
+&quot;Walk me through it in the browser&quot; as a picker option marked `(Recommended)`.
+Never fall back to path 3 silently.
 
-- a decision on whether a real fork exists
-- the chosen rendering and why the cheaper one was unavailable, if it was
-- options that name consequences, with a labelled recommendation
-- for anti-pattern cases, the action taken instead of the question asked
-- a handback that ends in selectable next steps</pre>
+Guardrails: the operator types credentials; confirm before submitting forms that
+create clients, change access, or touch secrets; never read secret values off
+the page. In Claude Code, path 2 uses the `claude-in-chrome` tools.
+
+## Shape the question
+
+- Ask about consequences: &quot;Propagate to all repositories&quot; is clearer than
+  &quot;Update the policy file.&quot;
+- Put the recommendation first and label it `(Recommended)` when supported.
+- Keep choices mutually exclusive unless the control and question explicitly
+  support selecting more than one answer.
+- Include enough context to answer without scrolling back.
+- Batch independent decisions within the active tool&#x27;s limits; ask dependent
+  questions only after the earlier answer establishes which alternatives apply.
+- After a submitted decision batch, bind a terse reply to the exact offered
+  question and originating conversation before recording its consequences. A
+  matching option letter in a related session is not the same decision: selecting
+  a writer does not approve that session&#x27;s baseline exception, budget change or
+  issue closure. Record the decision kind, question provenance, selected scope and
+  exclusions in the existing task record before dispatch.
+  Replace the proposed plan with the selected plan, especially when the owner
+  chooses a broader milestone or different ownership than recommended; an earlier
+  recommendation must not silently remain a worker&#x27;s execution contract. Acknowledge
+  the changed scope without asking the owner to confirm the same selections again.
+  If fresh evidence shows the selected work already completed elsewhere, preserve
+  the answer as scoped but supersede the obsolete execution plan; do not reinterpret
+  it as approval of a different remaining gate.
+- When finishing decisions together, begin with what is already settled and ask
+  only the remaining outcome-changing choices. Give a recommendation and its
+  consequence for each, and accept a compact numbered response in chat fallback.
+  Do not alternate a single preference question with generic permission-to-continue
+  gates; record each answer at its exact scope and resume dependent preparation.
+- Preserve free-text input where the host offers it, without duplicating
+  built-in fallback options.
+
+Use a custom visual only when the decision needs visual comparison that the
+native picker cannot express, such as choosing between rendered layouts.
+A skill controls question policy and wording; the CLI or app controls keyboard
+navigation, layout, persistence, and visual rendering.
+
+## Preserve authorization boundaries
+
+A path selection does not bypass a required approval control for deployment,
+release, destructive operations, secrets or access changes, external
+communication, material cost, or other protected work. Follow the applicable
+host and domain rules. Honor standing authorization already provided, including
+any conditional merge authorization; do not manufacture a second approval gate.
+
+When a protected action needs fresh authorization, prepare the concrete,
+reviewable result first, then request it through the required mechanism.
+Do not disguise permission to continue authorized work as a picker.
+
+## Hand back with next steps
+
+Lead with the concrete outcome or actual blocker. End with a native picker only
+when a genuine next-step fork remains and the operator&#x27;s choice changes the
+outcome. Put each option in the tool&#x27;s choices field, not a prose menu. If only
+one supported action remains, continue it under existing authority or state its
+actual blocker and stop; do not manufacture an alternative merely to show buttons.
+Use a typed fallback only when the host has no permitted, delivered picker and a
+real decision is necessary. Do not add a generic Stop/Continue gate or duplicate
+the host&#x27;s built-in Other. A completed task needs no follow-up menu.
+
+Do not append filler or placeholder choices, routine &quot;Done — continue&quot; gates, or
+a menu of unrequested projects; every option must be a real step you found. When
+blocked, identify the needed input and the restart point. Keep machine-readable
+outputs within their schema.
+
+Compatible next steps that can all run in sequence are a plan, not a fork. Do
+not offer them as mutually exclusive options; state the ordered plan and run the
+non-protected steps under existing authority, asking only at the genuine
+decisions or protected gates inside it. A pick-one menu of compatible steps
+forces the operator to answer &quot;do them all&quot; and costs a round trip.
+
+### Plan-first handback
+
+Tracks come from the `track-planner` skill: a track is a multi-step bundle with
+a Path, gates, and a pinned `Track:` issue. When a genuine planning fork remains,
+consider an existing track before isolated next steps if any trigger holds:
+
+- the repo has 5 or more open issues and PRs combined;
+- an open `track`-labelled (pinned `Track:`) issue exists;
+- the work just finished is a step on that track&#x27;s Path.
+
+Picker shape: option 1 is `Run track: &lt;goal&gt; (N steps, gates: &lt;list&gt;)
+(Recommended)`. Options 2-3 are an alternative track or the single next step.
+Retain the host&#x27;s built-in free-text Other without duplicating it; add no filler
+options. On a host without a permitted picker, use the same real track choices
+as concise lettered text only if a decision is necessary.
+
+With no trigger, use the same genuine-fork rule; small tasks do not require a
+menu, and a track never creates permission to cross a protected gate.
+
+## Run the track
+
+Picking a track authorizes its non-protected steps only. It is a path
+selection, not authorization; see &quot;Preserve authorization boundaries&quot; above for
+protected gates. Once a track is picked, work every step on its Path without
+re-asking. Stop only for these conditions (a closed list):
+
+1. **Protected gate:** merge, deploy or release, secrets or access change,
+   destructive action, material cost, or external communication.
+2. **Genuine impasse:** a required decision the repository cannot answer.
+3. **Failed or mis-scoped step:** it failed twice or turned out mis-scoped. Move
+   it to Parked/blocked with the reason, continue independent steps, and
+   report it at the end.
+
+Rules while running:
+
+- After each step, tick its Path item on the Track issue and record evidence:
+  the command and output, PR link, or checked URL. A claim without evidence
+  does not tick the item.
+- At a gate, prepare the concrete reviewable result first, ask once for that
+  one approval, then continue with the remaining steps. Do not stop at
+  non-protected steps or ask twice for the same gate.
+- When the track finishes, run `track-planner refresh` on the Track issue, then
+  hand back with the next candidate tracks, under &quot;Plan-first handback&quot;.
+
+## Moved from global CLAUDE.md (#2242)
+
+The following text was the always-loaded global section. It is now loaded through this skill so the core can stay short. Follow it whenever this skill applies.
+
+&lt;!-- dev-forge:maid-provider:start version=1 --&gt;
+## MAID — Multiple-Choice Agentic Interface Development
+
+Dev Forge&#x27;s collaboration contract is the canonical MAID policy. For a real
+operator fork, use Claude Code&#x27;s `AskUserQuestion` native picker; batch only
+within its host limits and lead with the recommended, consequence-focused
+option. Do not use it for reassurance, an act-versus-inaction permission gate,
+a fact the repository answers, an obvious choice, or a decision already made.
+
+A picker selects a path, not authorization. Merge, deployment, destructive or
+hard-to-recover work, secret or access changes, material cost, external
+communication, and credible downtime or data-loss risk still require their
+applicable approval control. At handback, offer selectable genuine next steps
+only when a real next-step fork remains; otherwise state the actual status.
+
+Canonical standard: `~/code/dev-forge/docs/experience/collaboration-contract.md`.
+&lt;!-- dev-forge:maid-provider:end --&gt;
+</pre>
     </details>
   </section>
 

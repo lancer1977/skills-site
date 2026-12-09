@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>opinionated-defaults — Polyhydra Skills</title>
-<meta name="description" content="Apply a small, curated bundle of Claude Code settings.json tweaks — auto-compact earlier (~30% of context instead of near-100%), file checkpointing for /rewind, background compaction precompute, and t">
+<meta name="description" content="Apply a curated bundle of Claude Code settings.json tweaks: earlier auto-compact, file checkpointing for /rewind, background compaction precompute, terminal progress indicators. Use when asked to tune">
 <link rel="stylesheet" href="/assets/style.css">
 </head>
 <body>
@@ -12,7 +12,7 @@
 
   <p class="eyebrow"><a href="/">Polyhydra Skills</a> &nbsp;/&nbsp; Dev Tools</p>
   <h1>opinionated-defaults</h1>
-  <p class="tagline">Apply a small, curated bundle of Claude Code settings.json tweaks — auto-compact earlier (~30% of context instead of near-100%), file checkpointing for /rewind, background compaction precompute, and terminal progress indicators. Use when the user asks to &quot;tune up&quot; their Claude Code settings, apply the recommended/opinionated defaults, make auto-compact trigger sooner, or mentions this skill by name.</p>
+  <p class="tagline">Apply a curated bundle of Claude Code settings.json tweaks: earlier auto-compact, file checkpointing for /rewind, background compaction precompute, terminal progress indicators. Use when asked to tune up Claude Code settings, apply the recommended defaults or make auto-compact trigger sooner.</p>
   <div class="badges"><span class="badge">Dev Tools</span></div>
   <hr class="rule" />
 
@@ -28,7 +28,12 @@ EOF</pre>
     <h2>Full source</h2>
     <details>
       <summary>SKILL.md — copy everything inside</summary>
-      <pre># Opinionated Defaults
+      <pre>---
+name: opinionated-defaults
+description: &quot;Apply a curated bundle of Claude Code settings.json tweaks: earlier auto-compact, file checkpointing for /rewind, background compaction precompute, terminal progress indicators. Use when asked to tune up Claude Code settings, apply the recommended defaults or make auto-compact trigger sooner.&quot;
+---
+
+# Opinionated Defaults
 
 A fixed, portable bundle of four `settings.json` tweaks — no homelab paths, no
 personal branding, safe to hand to anyone running Claude Code. Applying it is
@@ -86,7 +91,8 @@ percentage, and `settings.json` clamps it to `[100000, 1000000]`. To hit
 ## Idempotency
 
 Safe to re-run. If all four keys are already present with these exact
-values, say so and make no changes rather than rewriting the file.</pre>
+values, say so and make no changes rather than rewriting the file.
+</pre>
     </details>
   </section>
 

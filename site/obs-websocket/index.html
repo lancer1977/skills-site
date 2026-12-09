@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>obs-websocket — Polyhydra Skills</title>
-<meta name="description" content="Control the arch-server OBS Studio instance (scenes, sources, browser sources, stream/record) via the obs-websocket-mcp MCP server, or re-register/repair that server if it&#x27;s missing. Use when the user">
+<meta name="description" content="Read status from an explicitly selected OBS host, and guardedly stop, start or restart its stream, using obs-websocket v5.">
 <link rel="stylesheet" href="/assets/style.css">
 </head>
 <body>
@@ -12,7 +12,7 @@
 
   <p class="eyebrow"><a href="/">Polyhydra Skills</a> &nbsp;/&nbsp; Uncategorized</p>
   <h1>obs-websocket</h1>
-  <p class="tagline">Control the arch-server OBS Studio instance (scenes, sources, browser sources, stream/record) via the obs-websocket-mcp MCP server, or re-register/repair that server if it&#x27;s missing. Use when the user wants to add a browser/media source to OBS, switch scenes, start/stop streaming or recording, or asks to &quot;wire up OBS&quot; / &quot;use the OBS skill&quot;.</p>
+  <p class="tagline">Read status from an explicitly selected OBS host, and guardedly stop, start or restart its stream, using obs-websocket v5.</p>
   <div class="badges"><span class="badge">Uncategorized</span></div>
   <hr class="rule" />
 
@@ -28,138 +28,71 @@ EOF</pre>
     <h2>Full source</h2>
     <details>
       <summary>SKILL.md — copy everything inside</summary>
-      <pre># obs-websocket
+      <pre>---
+name: obs-websocket
+description: Read status from an explicitly selected OBS host, and guardedly stop, start or restart its stream, using obs-websocket v5.
+---
 
-Agentic control of the OBS Studio instance on arch-server (`192.168.0.173`,
-same box `obs-websocket-mcp` runs on) via the `obs-websocket-mcp` MCP server
-— repo: `github.com/lancer1977/obs-websocket-mcp` (private), cloned at
-`~/code/obs-websocket-mcp` (canonical, tracks `main`) with active development
-in a worktree at `~/worktrees/obs-websocket-mcp-v1` until the V1 PR merges.
+# OBS WebSocket status and guarded stream control
 
-## First: check the MCP tools are actually live
+Use `scripts/obs_status.py` to read the OBS and WebSocket versions, current program scene, stream and recording state, and input names and types. It is read-only and supports one host octet per invocation.
 
-The `obs.*` tools (`obs.get_status`, `obs.list_scenes`, `obs.list_sources`,
-`obs.set_current_scene`, `obs.set_source_enabled`, `obs.remove_source`,
-`obs.create_browser_source`, `obs.start_stream`/`stop_stream`,
-`obs.start_record`/`stop_record`, `obs.get_input_settings`,
-`obs.get_scene_item_transform`, `obs.get_source_filters`, `obs.export_snapshot`)
-come from the registered MCP server, not from this skill directly. If they&#x27;re
-not showing up as available tools, the server isn&#x27;t registered in this session
-— see &quot;Registering the MCP server&quot; below.
+Use `scripts/obs_ctl.py` to read stream state or to stop, start, or restart the stream on one host. Control actions affect a PUBLIC stream. Run them only on the owner&#x27;s explicit instruction for that host and that action.
 
-## Credentials
+## Local configuration
 
-Live in `~/.config/secrets/obs.env` (`OBS_HOST`, `OBS_PORT`, `OBS_PASSWORD`,
-`OBS_TIMEOUT_SECONDS`, `OBS_ALLOW_WRITES`) — `OBS_HOST=127.0.0.1` since OBS
-and the MCP server run on the same box (arch-server), which sidesteps any
-firewall question entirely. **Never** hardcode these values or put
-`OBS_PASSWORD` in a command string you&#x27;re about to show/echo — always
-`source` the file and reference `$OBS_PASSWORD` as a variable, same pattern
-as the `seq`/`cloudflare-dns` skills.
+Both commands read the password-free host index at `~/.config/secrets/obs/hosts.yaml` and the matching `~/.config/secrets/obs/&lt;octet&gt;.env`. The credential file contains `OBS_IP`, `OBS_PORT`, and `OBS_PASSWORD` and must be restricted to its owner. These local files are not part of this repository.
 
-## Hard rule: writes are off by default
+## Read-only status
 
-`OBS_ALLOW_WRITES=false` is the default. Every mutating tool
-(`set_current_scene`, `set_source_enabled`, `create_browser_source`,
-`start_stream`, `stop_stream`, `start_record`, `stop_record`) raises
-`UnauthorizedError` until it&#x27;s flipped to `true` — this is a live A/V
-control surface (it can put something on someone&#x27;s actual stream), so
-treat turning writes on as a real decision, not a default to reach for.
-To enable: edit `OBS_ALLOW_WRITES=true` in `~/.config/secrets/obs.env`,
-then re-run the registration command below (env vars are baked in at
-registration time, not read live per-call).
-
-## Registering the MCP server
-
-Background/sandboxed Claude Code sessions cannot write their own MCP config
-(`~/.claude/.config.json`) — the command silently no-ops even when it
-reports success. Registration has to be run by the user directly:
-
-```
-source ~/.config/secrets/obs.env &amp;&amp; claude mcp add obs-websocket-mcp -s user \
-  -e PYTHONPATH=&lt;path to obs-websocket-mcp checkout, e.g. ~/code/obs-websocket-mcp once merged&gt; \
-  -e OBS_HOST=&quot;$OBS_HOST&quot; -e OBS_PORT=&quot;$OBS_PORT&quot; -e OBS_PASSWORD=&quot;$OBS_PASSWORD&quot; \
-  -e OBS_TIMEOUT_SECONDS=&quot;$OBS_TIMEOUT_SECONDS&quot; -e OBS_ALLOW_WRITES=&quot;$OBS_ALLOW_WRITES&quot; \
-  -- &lt;path&gt;/.venv/bin/python -m app.main
+```sh
+python3 -I scripts/obs_status.py &lt;host-octet&gt;
 ```
 
-`claude mcp get obs-websocket-mcp` confirms it&#x27;s actually registered — don&#x27;t
-trust the &quot;Added stdio MCP server...&quot; success message alone in a background
-session, verify with `get`.
+The host octet is required. The command has no default host and does not accept host-name aliases. It sends only `GetVersion`, `GetCurrentProgramScene`, `GetStreamStatus`, `GetRecordStatus`, and `GetInputList` requests. It does not print credentials or write local files. `obs_status.py` stays read-only: its request list is unchanged and it has no control path.
 
-## Verified-live vs. mock-only (2026-08-19)
+Invalid host or local configuration returns an error before connecting. Connection, authentication, timeout, malformed response, and size-limit failures return a bounded error without showing response contents or credential values. Tests use synthetic credentials and an offline fake peer; they do not contact a real host.
 
-`obsws_python.ReqClient` has **no consistent kwarg-naming convention across
-methods** — some take snake_case, some camelCase, some a bare positional
-`name`. The connector&#x27;s unit tests only ever ran against a mock I wrote
-myself, which used the wrong convention for several methods; this wasn&#x27;t
-caught until testing against the real OBS instance. Confirmed correct via
-`inspect.signature`/`getsource` on the installed package, not guessing:
-- `get_current_program_scene()`, `set_current_program_scene(name)`,
-  `get_scene_item_list(name)` — bare positional `name`.
-- `set_scene_item_enabled(scene_name, item_id, enabled)` — snake_case.
-- `create_input(sceneName, inputName, inputKind, inputSettings, sceneItemEnabled)`
-  — camelCase.
+## Stream control
 
-**Live-verified end-to-end** (against real OBS 32.2.1, websocket 5.7.4):
-`get_status`, `list_scenes`, `list_sources`, `create_browser_source`,
-`get_input_settings`, `get_scene_item_transform`, `get_source_filters`,
-`export_snapshot` — the snapshot tools returned a clean, error-free dump of
-both live scenes (11 sources total) on first real run, no kwarg-naming
-surprises.
-**Still mock-only, not yet exercised against real OBS**: `set_current_scene`,
-`set_source_enabled`, `start_stream`/`stop_stream`, `start_record`/`stop_record`.
-If any of these misbehave, check the actual installed `obsws_python`
-signature first (`python -c &quot;import obsws_python as o, inspect;
-print(inspect.signature(o.ReqClient.&lt;method&gt;))&quot;`) before assuming the bug is
-elsewhere — this library&#x27;s inconsistency is the most likely culprit.
+```sh
+python3 -I scripts/obs_ctl.py &lt;host-octet&gt; status
+python3 -I scripts/obs_ctl.py &lt;host-octet&gt; stop --yes [--timeout SECONDS]
+python3 -I scripts/obs_ctl.py &lt;host-octet&gt; start --yes [--timeout SECONDS]
+python3 -I scripts/obs_ctl.py &lt;host-octet&gt; restart --yes [--timeout SECONDS]
+```
 
-## Adding chop-it (or any URL) as a test browser source
+Guards:
 
-Once writes are enabled and the server is registered:
-`obs.create_browser_source` with `scene_name`, `source_name`, `url` (plus
-optional `width`/`height`, default 1920x1080). See
-[[project_chop_it_status_202608]] for the live chop-it HLS test URL and a
-known caveat about its manifest-replacement behavior in OBS Media/Browser
-sources.
+1. The host octet is required, with no default and no aliases. It is checked against the local inventory before anything else.
+2. `stop`, `start`, and `restart` refuse without `--yes`. The refusal prints what would run, exits 2, and makes no connection.
+3. `restart` refuses with exit 3 when the stream is not active, and never goes live on its own. `start` refuses with exit 3 when the stream is already active. `stop` on an inactive stream sends nothing.
+4. Each transition is bounded. The default `--timeout` is 30 seconds per transition: `outputActive` must become false after stop and true after start. Values above 120 are rejected. A timeout after a control request was sent exits 5 (state UNKNOWN); a timeout before any control request exits 4. Both errors are value-free.
+5. Only `GetStreamStatus`, `StopStream`, and `StartStream` can be sent. Any other request type is refused before it reaches the socket.
+6. Output is limited to `outputActive`, `outputReconnecting`, and `outputTimecode` summaries plus confirmation lines. Credentials, response bodies, and exception contents are never printed.
 
-## Scene/source inventory (snapshot)
+Exit codes:
 
-Four read-only tools introspect OBS layout and configuration — they work
-regardless of `OBS_ALLOW_WRITES` since they only query, never modify:
+| Exit | Meaning | Stream state |
+| --- | --- | --- |
+| 0 | Success, or nothing to do (for example, `stop` on an inactive stream) | As confirmed |
+| 2 | Usage or local configuration error, including a missing `--yes` | Unchanged; no control request was sent |
+| 3 | Refused by a state guard (`restart` on an inactive stream, `start` on an active one) | Unchanged; nothing was sent |
+| 4 | Failure before any control request was sent (for example, the status read failed or returned a malformed response) | Unchanged: `state unchanged` is printed |
+| 5 | A control request was sent, but its result was not confirmed (a timeout, a dropped connection, a rejected or malformed reply) | UNKNOWN: check OBS |
 
-- `obs.get_input_settings` (args: `source_name`) — returns `{kind, settings}`
-  for a single input/source (e.g. a browser source&#x27;s URL, width, height).
-- `obs.get_scene_item_transform` (args: `scene_name`, `item_id`) — returns
-  a scene item&#x27;s transform dict (position, scale, rotation, crop, bounds).
-- `obs.get_source_filters` (args: `source_name`) — returns a list of filters
-  applied to a source (name, kind, enabled, settings).
-- `obs.export_snapshot` (no args) — full nested dump: every scene and every
-  source&#x27;s kind, settings, transform, and filters in a single call.
+Exit 5 never claims the stream is off or on. The message reads `stream state UNKNOWN: check OBS (control request was sent but not confirmed)`. Check OBS first. Only if the stream is off, start it with `obs_ctl.py &lt;host-octet&gt; start --yes` or in OBS. A restart whose stop was confirmed but whose start was not prints a `PARTIAL` line that says the same thing. Its state is also UNKNOWN.
 
-**Snapshot convention:** `obs.export_snapshot` results get written to
-`snapshots/&lt;timestamp&gt;.json` in the `obs-websocket-mcp` repo, git-tracked,
-so scene layouts are diffable over time and act as a durable journal.
-Built and live-verified as [obs-websocket-mcp#5](https://github.com/lancer1977/obs-websocket-mcp/issues/5).
+Every GetStreamStatus read, including the initial read and each poll, requires `outputActive` and `outputReconnecting` to be real booleans. Any other shape is an `unexpected status response`. It is never read as inactive or as confirmed, so no control request is sent on a malformed initial read.
 
-**Automatic on stream start/stop**: `obs.start_stream` and `obs.stop_stream`
-each call `_capture_snapshot()` internally before performing the action —
-`snapshots/&lt;timestamp&gt;_stream-start.json` / `..._stream-stop.json`, no
-manual `export_snapshot` call needed for real stream sessions. Best-effort:
-a snapshot failure never blocks the actual stream action (caught and
-swallowed in `app/tool_handlers.py`). See
-[obs-websocket-mcp#6](https://github.com/lancer1977/obs-websocket-mcp/issues/6).
+Behaviour notes:
 
-Snapshots are **capture-only for now** — no restore/apply-back-into-OBS
-capability exists yet (a deliberately separate, higher-risk mutating
-follow-up, not yet filed).
+- `outputReconnecting` is reported. A stream with `outputActive` true and `outputReconnecting` true counts as ACTIVE: `start` refuses and `restart` proceeds.
+- There is no lock. Two concurrent runs, or a `status` followed by an action, can race. Each run re-reads the state, but nothing prevents the second run from acting on a state the first run has just changed.
+- The missing `--yes` check runs after the credential files load. It still exits 2 with no connection, but the local inventory and credential files must be readable first.
 
-## DreadTV&#x27;s parallel adapter
-
-`~/code/dreadtv`&#x27;s `ObsSourceAdapter` (`src/dreadtv/adapters.py`) is a
-separate, older obs-websocket client this package was extracted from.
-DreadTV issue #353 tracks refactoring it to depend on this package instead
-— blocked on `obs-websocket-mcp`&#x27;s V1 PR merging.</pre>
+Tests use synthetic credentials and an offline fake peer; they do not contact a real host.
+</pre>
     </details>
   </section>
 

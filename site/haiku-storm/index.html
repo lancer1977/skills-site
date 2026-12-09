@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>haiku-storm — Polyhydra Skills</title>
-<meta name="description" content="Fan out a batch of independent, well-specified housekeeping/recon/mechanical work across several parallel lanes at once instead of working through it serially. Lanes dispatch to Codex Luna by default,">
+<meta name="description" content="Fan out independent, well specified housekeeping, recon, and mechanical work across parallel lanes. Use on “haiku storm” or “storm this”.">
 <link rel="stylesheet" href="/assets/style.css">
 </head>
 <body>
@@ -12,7 +12,7 @@
 
   <p class="eyebrow"><a href="/">Polyhydra Skills</a> &nbsp;/&nbsp; Agent Workflow</p>
   <h1>haiku-storm</h1>
-  <p class="tagline">Fan out a batch of independent, well-specified housekeeping/recon/mechanical work across several parallel lanes at once instead of working through it serially. Lanes dispatch to Codex Luna by default, with Haiku reserved for lanes that need Claude Code&#x27;s own tool surface (MCP servers, nested Agent calls, a named subagent type). Use on &quot;haiku storm&quot;, &quot;storm this&quot;, or when there&#x27;s a pile of low-ambiguity work (close stale issues, clean up merged worktrees, survey a backlog, verify-and-report tasks) that splits cleanly into 3-5 independent lanes. Not for work that needs judgment, touches files another in-flight task is actively editing, or requires a GitHub issue that doesn&#x27;t exist yet.</p>
+  <p class="tagline">Fan out independent, well specified housekeeping, recon, and mechanical work across parallel lanes. Use on “haiku storm” or “storm this”.</p>
   <div class="badges"><span class="badge">Agent Workflow</span></div>
   <hr class="rule" />
 
@@ -28,158 +28,143 @@ EOF</pre>
     <h2>Full source</h2>
     <details>
       <summary>SKILL.md — copy everything inside</summary>
-      <pre># Haiku storm
+      <pre>---
+name: haiku-storm
+description: Fan out independent, well specified housekeeping, recon, and mechanical work across parallel lanes. Use on “haiku storm” or “storm this”.
+---
 
-Dispatch several subagents in parallel, each carrying one independent,
-self-contained lane of low-ambiguity work, and let them report back
-concurrently instead of grinding through the list one item at a time. The
-name is legacy — as of 2026-08-19 lanes default to **Codex Luna**, with
-**Haiku** kept for the lanes Luna structurally can&#x27;t do (see &quot;Picking the
-model per lane&quot; below). Don&#x27;t rename mid-flight if the routing default
-flips again; check `~/.claude/CLAUDE.md`&#x27;s &quot;Coding fan-out&quot; section for
-the live default before assuming this doc is current.
+# Haiku storm
 
-This is the &quot;keep the forge well stocked&quot; pattern: while you (the
-orchestrator) do the sequential, judgment-heavy work only you can do — merge
-conflict resolution, architectural decisions, PR review — the storm clears
-everything around it that doesn&#x27;t need that judgment.
+Dispatch independent, self contained low ambiguity lanes concurrently. Keep
+architecture, merge conflict resolution, security, and other judgment heavy
+work with the orchestrator.
 
-## When to reach for this
+This skill is versioned here; its local Claude installation may be a symlink
+managed outside this repository. Do not edit `~/.claude/skills/haiku-storm`
+while changing this source. Worked examples, the Codex dispatch recipe and the
+long refusal examples are in
+[the coding-lanes doc](../../../docs/haiku-storm-coding-lanes.md), section
+&quot;Skill detail moved from the codex haiku-storm SKILL&quot;.
 
-Good storm material is **verify-and-act** or **survey** work, not
-**design** work:
+## Skip claimed slices (slice-claims S3, #2363)
 
-- Closing GitHub issues that are already resolved on `main`/`dev` but never
-  got closed (verify the fix landed, cite the commit, close with a comment)
-- Cleaning up merged-but-still-present git worktrees (confirm branch is
-  merged and working tree is clean before removing)
-- Surveying an open-issue backlog to shortlist the next batch of
-  independent, well-scoped candidates (read-only, no mutations)
-- Mechanical fixes with an established pattern to follow (e.g. &quot;stub the
-  missing dependency the same way the last five slices did&quot;)
-- Repairing/retiring dead code flagged by a &quot;good first issue&quot;-style issue
+Before offering or starting a spec-backed slice (first line `Spec: docs/specs/&lt;slug&gt;.md#sN`), ask the shared reader:
 
-Bad storm material — keep this on yourself or a Sonnet lane instead:
+```bash
+python3 tools/worktree/claim_lookup.py --repo-root &lt;canonical checkout&gt; --repo OWNER/NAME &lt; issue-body.md
+```
 
-- Anything requiring an architectural call the issue doesn&#x27;t already answer
-- Work that touches a file another in-flight task (yours or a worker&#x27;s) is
-  actively editing — collision risk, not parallelism
-- Code-changing work with no GitHub issue yet — issue-first still applies;
-  a storm dispatches against existing issues, it doesn&#x27;t skip creating them
-- Merge conflict resolution — that stays with the orchestrator, always
+It prints `{&quot;skip&quot;: ..., &quot;reason&quot;: ...}`. Skip when `skip` is true and report the reason, which names the holder&#x27;s agent kind, host and worktree. A `takeover:` reason marks a stale claim: it may be offered, labelled as a takeover. Starting a slice worktree with `tools/worktree/issue_worktree.py start` must pass `--session &lt;Claude-Session URL&gt;`, taken from the job&#x27;s args trailer and never from the environment. Without it the claim is recorded as a `human` holder.
 
-## Picking the model per lane
+## Lane routing
 
-Default every lane to **Codex Luna**. Move a lane to **Haiku** only when it
-actually needs something Codex CLI can&#x27;t reach:
+Every lane must be classified before dispatch with the versioned resolver:
 
-- An MCP server call (GitKraken, Portainer, Seq, etc.)
-- A nested `Agent` call (a lane that itself needs to fan out)
-- A specific Claude subagent type (`Explore`, `general-purpose`, etc.)
+```bash
+python3 &quot;$HOME/.codex/skills/haiku-storm/scripts/route_lane.py&quot;
+```
 
-Everything else — `gh`/`git` commands, file reads/edits, grep sweeps,
-verify-then-close checks — is plain Bash/Read/Grep/Glob/Edit work Luna
-handles the same as Haiku, at Codex-credit cost instead of Anthropic quota.
-Don&#x27;t run the same lane on both models to compare — pick one per lane and
-move on; this isn&#x27;t a bake-off.
+The standard workstation installer links this skill into `~/.codex/skills`.
+The separate Claude installation may link the same versioned source into
+`~/.claude/skills/haiku-storm`; its `scripts/route_lane.py` is equivalent.
 
-## How to run one
+By default an ordinary lane (`bounded_coding`, `planning`) resolves to Claude
+`haiku` with `dispatch=claude_agent`: launch it through the Claude `Agent` tool
+(e.g. the `haiku-storm-lane` type), not `delegate-codex.sh`. Passing
+`--evidence` steps the lane up to Claude `sonnet`. Codex is an explicit
+opt-in: `--codex` selects the `luna-compat` profile through
+`codex/skills/model-routing/scripts/model_routing.py`. Declare
+`--capability planning` only when that is an actual lane requirement. A repair
+capability requires `--evidence`; an unknown capability, or `local`/`low_risk`,
+is refused.
 
-1. **Scope 3-5 independent lanes.** Each lane must be completable without
-   knowing what the others are doing, and must not write to a path another
-   lane (or your own in-flight work) touches. If two candidate lanes would
-   touch the same file, that&#x27;s one lane, not two.
-2. **Write each prompt like a ticket**, not a chat message — the subagent
-   can&#x27;t ask a follow-up and won&#x27;t go read your READMEs to orient itself.
-   Inline every fact it needs directly in the prompt: exact scope, the
-   verification step before acting (don&#x27;t trust a branch name or issue
-   title alone — confirm the fix is actually on the target branch), the
-   exact `gh`/`git` commands to use, and what to do if the assumption
-   doesn&#x27;t hold (leave it alone and report why, don&#x27;t guess). A prompt that
-   says &quot;go check the project conventions first&quot; is a scoping failure —
-   the ticket itself should already contain whatever convention matters.
-3. **Dispatch together in one pass**, mixed by lane per the model call above:
-   - **Luna lanes** — `~/.claude/skills/delegate/scripts/delegate-codex.sh
-     -m luna -s read-only &quot;&lt;ticket prompt&gt;&quot;` for read-only survey lanes, or
-     with `-C &lt;repo&gt; -W &lt;branch&gt; --issue-url &lt;issue&gt;` for lanes that mutate
-     (close an issue, remove a worktree, edit a file). Each call
-     backgrounds and returns a log path — fire them all before checking
-     any of them. See the `delegate` skill for the full flag reference.
-   - **Haiku lanes** — `Agent` tool calls with `subagent_type:
-     &quot;haiku-storm-lane&quot;` (bakes in `model: &quot;haiku&quot;` and a restricted,
-     ticket-only tool set: `Bash`, `Read`, `Grep`, `Glob`, `Edit` — no
-     `Agent`, no MCP, no skill preload), sent in the same response so they
-     run concurrently in the background.
+Stop dispatch when the resolver exits nonzero (fail closed); its denial receipt
+never authorizes a worker. For a Codex opt-in lane, pass the resolved model to
+`delegate-codex.sh` and keep that caller&#x27;s invocation. This skill does not
+replace the `haiku-storm-lane` Agent type or dispatch protocol.
 
-   Don&#x27;t wait on one lane before sending the next, regardless of which
-   model it&#x27;s on.
+## Resolver bypass
 
-   One thing neither dispatch path strips: Claude Code loads the full
-   CLAUDE.md hierarchy (global `~/.claude/CLAUDE.md`, project CLAUDE.md)
-   into every mutating Haiku subagent regardless of type, and a Luna
-   worker gets whatever `AGENTS.md`/prompt context `delegate-codex.sh`
-   passes it — there&#x27;s no documented opt-out for either. The ticket-prompt
-   discipline in step 2 is what actually keeps a lane focused despite that
-   ambient context, not the dispatch path alone.
-4. **Keep working while they run.** Continue your own sequential thread;
-   the completion notifications arrive on their own schedule.
-5. **Review before trusting.** Each subagent&#x27;s report is a submission, not
-   a verified result — skim what it actually closed/removed/found before
-   treating the lane as done. A subagent closing an issue or removing a
-   worktree is a real mutation; scope the prompt tightly enough that you&#x27;re
-   comfortable with it running unattended, and read the report when it
-   lands.
+The only bypass is a capability the Codex CLI cannot provide:
 
-## Why this works
+* `mcp` / `mcp_server` — the lane must call an MCP server;
+* `nested_agent` / `nested_agent_call` — the lane must create a nested Agent;
+* `named_subagent_type` / `claude_subagent_type` — a specific Claude Agent type is required.
 
-The value isn&#x27;t parallelism for its own sake — it&#x27;s the split between work
-that needs judgment and work that only needs verification:
+Declare one explicitly with `--capability`; the adapter returns the Claude
+`haiku` carve out and records `resolver_bypass=claude_capability`. Never infer
+it from a lane&#x27;s model preference. Do not mix a Claude-only capability with a
+Codex or repair capability in one lane; split the ticket or hand the conflict
+to the parent. The `haiku-storm-lane` type exposes only Bash, Read, Grep, Glob
+and Edit, so it cannot serve an MCP or nested-Agent lane.
 
-- **Verification is cheap to parallelize; judgment isn&#x27;t.** &quot;Is this issue
-  actually fixed on the target branch&quot; or &quot;is this worktree actually
-  clean&quot; are yes/no checks against ground truth. Four agents can each
-  answer one independently without stepping on each other. &quot;Should we
-  merge this this way&quot; can&#x27;t be split the same way — it needs one thread
-  holding the full context.
-- **The orchestrator&#x27;s time is the scarce resource, not compute.** Running
-  a storm alongside your own sequential judgment work (a merge conflict, a
-  design call) means the storm&#x27;s wall-clock is free — it finishes while
-  you&#x27;re doing something only you could do anyway.
-- **A lane that refuses to guess is worth more than one that finishes.**
-  The pattern only stays trustworthy if lanes are scoped tight enough that
-  &quot;I&#x27;m not sure, here&#x27;s why, I left it alone&quot; is always an acceptable
-  report — not just &quot;issue closed&quot; or &quot;worktree removed.&quot; A storm that
-  optimizes for lanes reporting done, instead of lanes reporting
-  correctly, will eventually mutate something it shouldn&#x27;t have.
-- **Review-before-trust is not optional.** Every subagent report is a
-  submission, not a verified result, regardless of how routine the lane
-  looked going in.
+## Repair step up
 
-## Worked example (generalized)
+When a Haiku lane fails validation or reports uncertainty, preserve the first
+attempt&#x27;s result and rerun routing with one explicit evidence value:
 
-Four lanes dispatched together while the orchestrator resolved a live merge
-conflict of its own, across two related repos (a client app and a service
-it depends on):
+```bash
+python3 &quot;$HOME/.codex/skills/haiku-storm/scripts/route_lane.py&quot; --evidence validation_failure
+```
 
-1. Close issues in the client repo already fixed by merged-but-unlinked
-   branches — verify each fix on the default branch before closing, cite
-   the commit.
-2. Close epic tracking issues in the service repo whose PRs had merged but
-   never auto-closed — confirm PR state is `MERGED` and the diff matches
-   the issue&#x27;s scope first.
-3. Clean up merged worktrees in the client repo with stray uncommitted
-   lockfile diffs — diff first, discard only confirmed no-op churn, leave
-   anything with real dependency changes in place and flag it.
-4. Read-only survey of both repos&#x27; open-issue backlogs for the next batch
-   of independent, unblocked candidates — no mutations, just a report.
+This resolves to Claude `sonnet`. Record the resolver JSON beside the lane log.
+A failed or uncertain repair is reported to the parent. It is
+never silently retried on another model. Under `--codex`, the Terra repair
+ladder applies instead; see the doc.
 
-All four ran concurrently; the orchestrator&#x27;s own merge-conflict work
-finished in parallel with them, and every lane&#x27;s report was reviewed before
-being treated as done. Lane 3 correctly refused to discard a worktree that
-turned out to have a real new dependency added, flagging it back instead of
-guessing — which is the whole pattern working as intended: the storm
-cleared everything that was actually safe to clear, and handed back the one
-thing that wasn&#x27;t.</pre>
+## Ticket and lane discipline
+
+Scope three to five independent lanes. Each must be completable without
+knowing what another lane does, and must have a disjoint write set. If two
+candidate lanes touch the same file, make them one lane. A prompt is a ticket:
+repository and worktree, issue or task scope, paths allowed to change, the
+verification command, the expected artifact, the stopping condition, and the
+exact precondition to verify before any mutation. Say what to report when that
+precondition is false; a worker must refuse to guess. Open every lane prompt
+with the [worker environment preamble](#worker-environment-preamble--paste-into-every-brief).
+
+Good lanes: stale issue verification, merged worktree cleanup after
+verification, read only backlog surveys, mechanical fixes with an established
+pattern. Do not fan out design decisions, overlapping file edits, new issue
+creation, or merge conflict resolution.
+
+Keep orchestrator-owned decisions moving while independent lanes run. Review
+every result against the actual diff, changed paths, validation output, and
+whether the worker respected its stopping condition. A worker report is not
+proof by itself. A correct refusal (&quot;left unchanged because the precondition
+was false&quot;) is a completed lane outcome.
+
+## Worker environment preamble — paste into every brief
+
+Open every worker, review or lane brief with this block, verbatim. It addresses the guard trips seen in practice (/tmp writes, bare `env`, compound commands, classifier denials).
+
+```text
+Worker environment:
+- Scratch: write temp files only under $CLAUDE_JOB_DIR/tmp or the scratch path in this brief. Never /tmp (tmp_guard blocks it).
+- Env: never run bare `env` or `printenv` (secret-guard blocks it). To check one variable: `printenv NAME &gt;/dev/null &amp;&amp; echo set`.
+- Commands: prefer one command per Bash call. Avoid long `&amp;&amp;`/`;` chains, `$(...)` substitutions and brace+quote mixes; the harness holds those for approval.
+- Secrets: ~/.config/secrets and *.env files are off limits. Ask the orchestrator for what you need by key name.
+- Git: work in ~/code/&lt;repo&gt;/.worktrees/&lt;issue#&gt;-&lt;slug&gt;. Never push to or open PRs against main. Push with the branch named literally (`git push -u origin &lt;branch&gt;`), never `git push origin HEAD`, a bare `git push` or a `&quot;$VAR&quot;` branch: the closed-list guard asks on those after a commit, checkout or merge in the same command. Report pushed SHAs verified with `git branch -r --contains &lt;sha&gt;`.
+- Read-only lanes: if you cannot write your report file, return the full report in your reply.
+```
+
+## Execution plan pointer
+
+If the owning issue has an `## Execution plan` block, treat it as a
+recommendation for mode, model and effort. The selection rules and template
+live in `skills/delegate/SKILL.md` (&quot;Execution plan block&quot;) and
+`skills/delegate/references/execution-plan.md`. This skill does not restate
+them. `route_lane.py` still has the final say on the model for every lane
+this skill resolves, so an issue plan never overrides the resolver.
+
+## Actual-model proof
+
+A requested alias such as `haiku` is never proof that a lane ran on Haiku.
+Verify the lane&#x27;s child transcript offline with
+`scripts/verify_actual_model.py --transcript PATH` (or `--projection PATH`).
+It fails closed on mixed-model, auth-class or malformed evidence. Details are
+in the doc.
+</pre>
     </details>
   </section>
 

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>codex-poorman-pr — Polyhydra Skills</title>
-<meta name="description" content="Run a fast, local, read-only Codex analysis pass over the current changes and return prioritized recommendations before a pull request is ever opened upstream. Use during a Codex/GitHub review outage ">
+<meta name="description" content="Fast local read-only Codex pass over current changes with prioritized fixes before a PR. Required for PRs into main and dev-to-main promotion; advisory for PRs into dev, including issue-branch promoti">
 <link rel="stylesheet" href="/assets/style.css">
 </head>
 <body>
@@ -12,7 +12,7 @@
 
   <p class="eyebrow"><a href="/">Polyhydra Skills</a> &nbsp;/&nbsp; Dev Tools</p>
   <h1>codex-poorman-pr</h1>
-  <p class="tagline">Run a fast, local, read-only Codex analysis pass over the current changes and return prioritized recommendations before a pull request is ever opened upstream. Use during a Codex/GitHub review outage or quota gap, and as a routine rapid check before submitting any PR -- advisory only, never a merge gate or a substitute for the real Codex Review Gate.</p>
+  <p class="tagline">Fast local read-only Codex pass over current changes with prioritized fixes before a PR. Required for PRs into main and dev-to-main promotion; advisory for PRs into dev, including issue-branch promotion PRs, where it is never a merge gate. Also for Codex review outages. Never replaces the Codex Review Gate.</p>
   <div class="badges"><span class="badge">Dev Tools</span></div>
   <hr class="rule" />
 
@@ -28,16 +28,29 @@ EOF</pre>
     <h2>Full source</h2>
     <details>
       <summary>SKILL.md — copy everything inside</summary>
-      <pre># Codex Poorman PR
+      <pre>---
+name: codex-poorman-pr
+description: &quot;Fast local read-only Codex pass over current changes with prioritized fixes before a PR. Required for PRs into main and dev-to-main promotion; advisory for PRs into dev, including issue-branch promotion PRs, where it is never a merge gate. Also for Codex review outages. Never replaces the Codex Review Gate.&quot;
+metadata:
+  dev_forge.category: &quot;core-workflow&quot;
+  dev_forge.stability: &quot;on-demand&quot;
+  hermes.tags: &quot;codex, pull-request, review, analysis, pre-pr&quot;
+  hermes.related_skills: &quot;pr-ready, pr-shepherd, code-review-hack, conventions-check&quot;
+---
+
+# Codex Poorman PR
 
 A cheap, fast, local Codex pass over the current diff, run before real
 review -- not instead of it. Two triggers:
 
 - **Outage/quota**: GitHub&#x27;s Codex Review Gate is unavailable and a rapid
   local sanity check is still worth having.
-- **Routine (the common case)**: run this before opening any PR, even when
-  Codex is fully available, to catch obvious problems on the author&#x27;s own
-  machine instead of spending a real upstream review cycle finding them.
+- **Routine, split by target branch**: run this before opening a PR into
+  `main` or the dev-to-main promotion (required there), even when Codex is
+  fully available, to catch obvious problems on the author&#x27;s own machine
+  instead of spending a real upstream review cycle finding them. For PRs into
+  `dev` it is advisory only: useful, optional, and never a merge gate. Dev PRs
+  merge on green Tier 1 (two-speed delivery).
 
 This is always advisory. It never posts to GitHub, never blocks a merge,
 never counts as gate evidence, and never replaces required human or
@@ -67,10 +80,10 @@ python skills/codex-poorman-pr/scripts/poorman_pr_review.py --repo /path/to/repo
 ```
 
 Use this before opening anything non-trivial. It tells the pass to be
-exhaustive rather than fast, on the same `gpt-5.6-terra` tier -- the expensive
+exhaustive rather than fast, on the same `gpt-6-luna` tier -- the expensive
 thing is not the model, it is discovering a defect after a push, a CI run and
 a review cycle have already been spent on it. It does not switch to
-`gpt-5.6-sol`: AGENTS.md reserves Sol for planning, architecture, material
+`gpt-6.1-sol`: AGENTS.md reserves Sol for planning, architecture, material
 tradeoffs, and evidence-backed diagnosis of a current-head PR failure, and an
 exhaustive-but-still-routine pre-PR pass doesn&#x27;t qualify.
 
@@ -99,8 +112,8 @@ violate, and automated paths that fail to recognize a documented manual one.
 
 ## Model
 
-Always `gpt-5.6-terra` (`--model` to override) regardless of `--deep` --
-Terra is this repo&#x27;s tier for &quot;implementation, test repair, routine review,
+Always `gpt-6-luna` (`--model` to override) regardless of `--deep` --
+Luna is this repo&#x27;s tier for &quot;implementation, test repair, routine review,
 and other ordinary repository work&quot; per AGENTS.md, and a pre-PR pass stays in
 that category even at `--deep`&#x27;s exhaustive depth.
 
@@ -118,6 +131,10 @@ worth fixing before opening the PR; P2/P3 are judgment calls. There is no
 does not enforce. If findings should become tracked follow-up work, file a
 GitHub issue for them the normal way.
 
+## Claude review alternative (dev only)
+
+A merge into `dev` does not require a review receipt (workstation-kit#2242). A dev PR may still take an independent Claude review instead of a Codex review, with no quota condition (the #2775 alternative remains available as optional evidence). This pass is still advisory: the review is the `Local Sonnet review (Codex substitute) for &lt;full SHA&gt;` or `Claude review for &lt;full SHA&gt;` comment from the operator account, not this output, and the reviewing lane must not be the lane that wrote the head. A completed Codex review with P0/P1 findings, or one still pending for the head, decides first (a Codex run that only errored or hit a usage limit does not). Main promotion still needs the real exact-head Codex review.
+
 ## Boundaries
 
 - Read-only: `codex exec --sandbox read-only`. It never edits files itself.
@@ -125,7 +142,7 @@ GitHub issue for them the normal way.
   admin-merge justification, or a substitute for `code-review-hack`&#x27;s formal
   degraded-review packet/report/verify flow when that heavier process is
   actually required.
-- Do not skip the repository&#x27;s real exact-head Codex review because this
+- Do not skip the real exact-head Codex review on a dev-to-main PR because this
   passed -- it is a pre-check, not a replacement.
 - Keep runs read-only against the working repository; do not point `--repo`
   at a path outside the intended change scope.
@@ -134,7 +151,8 @@ GitHub issue for them the normal way.
 
 - `scripts/poorman_pr_review.py` -- the review runner.
 - `references/recommendation-schema.json` -- the structured output contract
-  passed to `codex exec --output-schema`.</pre>
+  passed to `codex exec --output-schema`.
+</pre>
     </details>
   </section>
 

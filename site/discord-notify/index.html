@@ -12,7 +12,7 @@
 
   <p class="eyebrow"><a href="/">Polyhydra Skills</a> &nbsp;/&nbsp; Dev Tools</p>
   <h1>discord-notify</h1>
-  <p class="tagline">Send the user a Discord DM via their private bot (SpottieClaw#3956, in the &quot;Polyhydra Games Internal&quot; server) using credentials from ~/.config/secrets/discord.env. Use when a long-running task finishes, something needs the user&#x27;s attention and they may not be watching the terminal, or they explicitly ask to be pinged/notified/messaged on Discord.</p>
+  <p class="tagline">Send the user a Discord DM via their private bot (SpottieClaw#3956, in the &quot;Polyhydra Games Internal&quot; server) using credentials from ~/.config/secrets/discord.env. Use when a long-running task finishes, something needs the user&#x27;s attention while they are away from the terminal, or they ask to be pinged on Discord.</p>
   <div class="badges"><span class="badge">Dev Tools</span></div>
   <hr class="rule" />
 
@@ -28,7 +28,12 @@ EOF</pre>
     <h2>Full source</h2>
     <details>
       <summary>SKILL.md — copy everything inside</summary>
-      <pre># Discord notify
+      <pre>---
+name: discord-notify
+description: Send the user a Discord DM via their private bot (SpottieClaw#3956, in the &quot;Polyhydra Games Internal&quot; server) using credentials from ~/.config/secrets/discord.env. Use when a long-running task finishes, something needs the user&#x27;s attention while they are away from the terminal, or they ask to be pinged on Discord.
+---
+
+# Discord notify
 
 Sends a one-way DM to the user through their private Discord bot. This is a
 plain REST call — it does **not** require the interactive chat service in
@@ -66,7 +71,66 @@ calling this script for its own DM leg) stay in control of that step.
 The script prints `posted -&gt; DM (&lt;channel-id&gt;)` on success. A non-2xx status
 from Discord makes the underlying `curl -f` exit non-zero, which propagates
 as the script&#x27;s exit code — check that rather than parsing output for
-success.</pre>
+success.
+
+## Sending a screenshot / image proof
+
+The user prefers visual proof over a text claim when confirming something
+actually landed — a screenshot of a merged PR, a live page returning 200, a
+rendered UI change, etc. (2026-08-23: see
+[[feedback_screenshot-proof-to-discord]] in memory). Use
+`send-dm-with-file.sh` instead of `send-dm.sh` whenever an image already
+exists on disk (e.g. from a `claude-in-chrome` screenshot):
+
+```sh
+source ~/.config/secrets/discord.env
+bash ~/.claude/skills/discord-notify/scripts/send-dm-with-file.sh &quot;caption text&quot; /path/to/screenshot.png
+```
+
+Supports multiple files in one message (Discord&#x27;s 10-attachment cap applies)
+and an empty caption (`&quot;&quot;`). Same output/exit-code convention as
+`send-dm.sh` — `posted -&gt; DM (&lt;channel-id&gt;) with N attachment(s)` on success.
+
+A caption containing a literal `;` used to break this (curl&#x27;s `-F` parser
+treats `;` as a modifier delimiter, so an inlined JSON payload with a `;` in
+its content got truncated mid-string and Discord returned an opaque 400).
+Fixed 2026-08-24 by writing the payload JSON to a temp file and passing it
+as `payload_json=@file;type=application/json` instead of inlining it — the
+file path never contains a semicolon, so the modifier boundary stays
+unambiguous regardless of what&#x27;s in the caption.
+
+## Waiting for a reply (Phase 2)
+
+`send-dm.sh` now prints `posted -&gt; DM (&lt;channel&gt;) msg=&lt;message-id&gt;`. Two
+scripts build on that id to wait for the user&#x27;s reply in the same DM:
+
+- `scripts/dm-ask.sh [--timeout SEC] [--interval SEC] &quot;question&quot;` sends the
+  question, then polls the DM for a reply. It prints the reply text to stdout.
+- `scripts/dm-wait.sh [--timeout SEC] [--interval SEC] [--no-ack] &lt;channel-id&gt; &lt;after-message-id&gt;`
+  is the poll loop on its own. Defaults are timeout 1800 s and interval 15 s.
+
+```sh
+source ~/.config/secrets/discord.env
+# Run as a background Bash job, so the harness re-invokes the session when it exits.
+bash ~/.claude/skills/discord-notify/scripts/dm-ask.sh --timeout 1800 &quot;Ship the hotfix to dev now? (yes/no)&quot;
+```
+
+Exit codes: `0` means a reply arrived and its text is on stdout (oldest first,
+one per line). `124` means no reply before the timeout (`timeout waiting for
+reply` on stderr). `1` means a Discord or HTTP error. A 429 is retried after
+Discord&#x27;s `retry_after` and is not a failure. Each matched reply gets a 👀
+reaction as an ack, unless `--no-ack` is passed.
+
+Only messages from `DISCORD_USER_ID` count. Bot messages and everyone else&#x27;s
+messages are ignored.
+
+A reply is routine operator input. It does **not** approve closed-list items
+(merges to `main`, deploys beyond the automatic dev deploy, secrets or access,
+destructive operations, material cost, external communication, product
+direction). Those still need the approval control in the operator rules.
+
+Design and contract: `docs/specs/discord-dm-replies.md`.
+</pre>
     </details>
   </section>
 

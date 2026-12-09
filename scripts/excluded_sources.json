@@ -1,0 +1,5 @@
+{
+  "_comment": "Skill source directories (names under --skills-dir) whose SKILL.md is known to be malformed and is owned outside this repo. generate.py tolerates a parse failure ONLY for a name listed here; any other malformed source still aborts the build. An excluded name must not appear in categories.json (generate.py and test_generate.py enforce this). Remove the entry once the source is fixed upstream.",
+  "mindblank-candidates": "Source frontmatter is invalid YAML: the unquoted description contains ': ' (ScannerError, 'mapping values are not allowed here'). Fix upstream in the skill source repo by quoting the description. Not classified in categories.json, so never published.",
+  "stack-secret-rotate": "Source SKILL.md has no frontmatter block at all (starts with '# stack-secret-rotate'). Fix upstream by adding name/description frontmatter. Not classified in categories.json, so never published."
+}

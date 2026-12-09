@@ -28,7 +28,12 @@ EOF</pre>
     <h2>Full source</h2>
     <details>
       <summary>SKILL.md — copy everything inside</summary>
-      <pre># ScreenScraper Art
+      <pre>---
+name: screenscraper-art
+description: Safely inspect and stage ScreenScraper artwork through the local Skyscraper client. Use when a user wants game art or metadata for a catalog, Batocera, or emulation library without exposing credentials or writing directly to a live media library. Ported from a Codex plugin.
+---
+
+# ScreenScraper Art
 
 This skill drives a bundled local MCP server (`mcp-server/server.py`) that wraps
 the `Skyscraper` CLI. It never handles ScreenScraper credentials directly —
@@ -77,7 +82,8 @@ to appear — say so rather than retrying silently.
   This is a one-game-at-a-time, stage-then-review workflow.
 - Always inspect the staged assets and the generated
   `screenscraper-manifest.json` (rights status, match info) with the user
-  before they import anything into a live library.</pre>
+  before they import anything into a live library.
+</pre>
     </details>
   </section>
 

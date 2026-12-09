@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>dont-reinvent-the-wheel — Polyhydra Skills</title>
-<meta name="description" content="Before scaffolding a &quot;new&quot; idea (tool, automation, script), search the user&#x27;s own ecosystem and known external projects for prior art so work is not duplicated. Triggers on &quot;new idea&quot;, &quot;what if we bui">
+<meta name="description" content="Before scaffolding a new tool, automation, script or skill, search the user&#x27;s ecosystem and known external projects for prior art. Use on &quot;new idea&quot;, &quot;what if we built&quot;, &quot;let&#x27;s create a&quot;, &quot;is there so">
 <link rel="stylesheet" href="/assets/style.css">
 </head>
 <body>
@@ -12,7 +12,7 @@
 
   <p class="eyebrow"><a href="/">Polyhydra Skills</a> &nbsp;/&nbsp; Agent Workflow</p>
   <h1>dont-reinvent-the-wheel</h1>
-  <p class="tagline">Before scaffolding a &quot;new&quot; idea (tool, automation, script), search the user&#x27;s own ecosystem and known external projects for prior art so work is not duplicated. Triggers on &quot;new idea&quot;, &quot;what if we built&quot;, &quot;let&#x27;s create a&quot;, &quot;is there something already for this&quot; -- any moment a fresh tool/automation/skill is about to be proposed. Not for routine bug fixes or well-scoped features in an already-identified codebase.</p>
+  <p class="tagline">Before scaffolding a new tool, automation, script or skill, search the user&#x27;s ecosystem and known external projects for prior art. Use on &quot;new idea&quot;, &quot;what if we built&quot;, &quot;let&#x27;s create a&quot;, &quot;is there something already for this&quot;. Not for routine fixes or scoped features in a known codebase.</p>
   <div class="badges"><span class="badge">Agent Workflow</span></div>
   <hr class="rule" />
 
@@ -28,7 +28,16 @@ EOF</pre>
     <h2>Full source</h2>
     <details>
       <summary>SKILL.md — copy everything inside</summary>
-      <pre># Don&#x27;t reinvent the wheel
+      <pre>---
+name: dont-reinvent-the-wheel
+description: &quot;Before scaffolding a new tool, automation, script or skill, search the user&#x27;s ecosystem and known external projects for prior art. Use on \&quot;new idea\&quot;, \&quot;what if we built\&quot;, \&quot;let&#x27;s create a\&quot;, \&quot;is there something already for this\&quot;. Not for routine fixes or scoped features in a known codebase.&quot;
+license: MIT
+metadata:
+  version: &quot;1.0.0&quot;
+  author: &quot;lancer1977&quot;
+---
+
+# Don&#x27;t reinvent the wheel
 
 A prior-art check. Runs before committing to build something &quot;new&quot; — catches
 the case where the user&#x27;s own repos (especially the meta/infra ones) already
@@ -66,6 +75,36 @@ Check `~/code` for prior art, in this order:
    similar, existing docs describing a convention for this class of
    problem, existing skills (`~/.claude/skills`, `dev-forge`&#x27;s
    `openclaw-forge/skills`) that already cover it.
+4. **For a standard, contract, schema, vocabulary or label convention,
+   search open issues, not just code.** The owner is often a planning
+   issue with no code yet, so a code search returns nothing. Check
+   `mapped-frontier-development` (its `contracts/README.md` and open
+   issues), `project-deck` and `workstation-kit` with
+   a keyword search of each owner repo&#x27;s issues, open and closed. Use
+   `sourcehub_work_items` first; when it lacks the fact or freshness, use the
+   budgeted `kanbanbrain gh -- issue list --repo &lt;owner/repo&gt; --state all
+   --search &#x27;&lt;keyword&gt;&#x27;`. Record query time, returned count and completeness;
+   a failed, skipped or denied search is unknown, not &quot;no owner issue exists&quot;.
+   Never retry with raw `gh`.
+   When the owner names something by shorthand (&quot;my F3 pattern&quot;, an
+   acronym, a codename) and nothing in skills or memory matches, search
+   issue titles for the quoted term, including Unicode variants such as
+   `F³`, before saying you don&#x27;t know it. Doctrines are often defined only
+   in an open planning epic, so a code grep across `~/code` returns nothing
+   but unrelated finding labels. Once found, add a short pointer skill that
+   names the owner issue as canonical.
+   An existing owner issue wins: contribute evidence and decisions to it
+   as a comment instead of opening a competing issue or contract. Note
+   each repo&#x27;s ownership split from its AGENTS.md before placing code
+   (for example, MFD holds contracts and fixtures while validators and
+   the `mfd` CLI live in `mapped-frontier-core`).
+5. **For any scheduler, dispatcher, selector or new store, read the
+   architecture decision ledgers** (workstation-kit `docs/architecture/*`
+   decision tables and tenets) for &quot;sole owner&quot; / &quot;no rival scheduler,
+   truth store or approval&quot; rulings. A new loop that selects issues can
+   conflict with a recorded single-selector decision. Shape it as a thin
+   caller of the recorded owner, or surface the override as an explicit
+   owner choice.
 
 Note: dev-forge&#x27;s `workflows/work-intake.md` and
 `templates/repository-finding.md` already define a formal &quot;Duplicate
@@ -77,13 +116,15 @@ process when working inside dev-forge&#x27;s own formal intake.
 
 Before recommending reuse of anything found, verify it against current
 direction rather than trusting the doc at face value — conventions drift.
-Known drift as of 2026-08-01: **Hermes is deprecated** (user has been
-purging it for months; GitHub Issues is now the only work tracker), and
-the old &quot;autonomous workers never auto-merge&quot; rule is outdated (current
-rule: define goals up front, auto-merge is fine once met, with `main`
-reserved for production and a separate `dev` branch for development).
-If what you find still assumes Hermes or a blanket no-auto-merge rule,
-flag it as stale rather than proposing it as-is.
+Known drift: GitHub Issues is the work tracker (not a Hermes or Kanban
+board as the source of truth), though Hermes profiles and Hermes cron
+are in active use for scheduling and reconciliation. The old &quot;autonomous
+workers never auto-merge&quot; rule is outdated: merges into `dev` that meet
+the merge bar (green required checks, `Refs #N`, no unresolved review
+threads or P0/P1 findings) are standing-authorized, and `main` stays
+owner-gated. If what you find treats a board as the tracker, or still has
+a blanket no-auto-merge rule, flag it as stale rather than proposing it
+as-is.
 
 ## Step 4 — quick external check (only if nothing internal fits)
 
@@ -115,7 +156,8 @@ building until they pick.
   cross-check against Step 3&#x27;s known drift points and anything the user
   has said more recently in the conversation.
 - Keep the report short — file paths and one-line summaries, not full
-  file dumps.</pre>
+  file dumps.
+</pre>
     </details>
   </section>
 
