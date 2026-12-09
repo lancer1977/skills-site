@@ -8,6 +8,7 @@ import tempfile
 from pathlib import Path
 
 import yaml
+
 from generate import install_block, render_skill_page
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -36,7 +37,7 @@ def approved_entry(slug, manifest):
         raise ValueError("unsupported publication manifest")
     entries = catalog["entries"]
     if not isinstance(entries, dict):
-        raise ValueError("invalid publication entries")
+        raise TypeError("publication entries must be an object")
     if not re.fullmatch(r"[a-z][a-z0-9-]{0,63}", slug) or slug not in entries:
         raise ValueError("skill is not approved for public source")
     entry = entries[slug]

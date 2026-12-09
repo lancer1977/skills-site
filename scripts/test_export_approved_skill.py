@@ -85,3 +85,53 @@ class ApprovedExportTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "not a regular"):
             self.export()
         self.assertFalse(self.out.exists())
+
+    def write_manifest(self, text):
+        self.manifest.write_text(text)
+        with self.assertRaises(ValueError):
+            stage("elicit", self.repo, self.out, self.manifest)
+        self.assertFalse(self.out.exists())
+
+    def test_malformed_manifest_structure_is_refused(self):
+        entry = json.dumps(self.entry)
+        self.write_manifest('{"schema": 1, "entries": {}, "extra": 1}')
+        self.write_manifest('{"schema": true, "entries": {}}')
+        self.write_manifest('{"schema": 2, "entries": {}}')
+        self.write_manifest('[]')
+        self.write_manifest('{"schema": 1, "entries": {"elicit": %s, "elicit": %s}}' % (entry, entry))
+        self.write_manifest('{"schema": 1, "schema": 1, "entries": {}}')
+
+    def test_non_object_entries_and_entry_raise_type_error(self):
+        for body in ('[]', '{"elicit": []}'):
+            self.manifest.write_text('{"schema": 1, "entries": %s}' % body)
+            with self.assertRaises(TypeError):
+                stage("elicit", self.repo, self.out, self.manifest)
+        self.assertFalse(self.out.exists())
+
+    def test_traversal_or_malformed_slug_is_refused(self):
+        for slug in ("../private", "elicit/../private", "Elicit", "", "-elicit", "elicit\n"):
+            with self.assertRaises(ValueError):
+                self.export(slug)
+        self.assertFalse(self.out.exists())
+
+    def test_executable_blob_is_refused(self):
+        (self.repo / self.path).chmod(0o755)
+        self.git("add", self.path)
+        self.git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+                 "commit", "-qm", "exec fixture")
+        self.entry["source_commit"] = self.git("rev-parse", "HEAD").strip()
+        with self.assertRaisesRegex(ValueError, "not a regular"):
+            self.export()
+        self.assertFalse(self.out.exists())
+
+    def test_oversize_blob_is_refused(self):
+        big = self.raw + b"x" * (64 * 1024)
+        (self.repo / self.path).write_bytes(big)
+        self.git("add", self.path)
+        self.git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+                 "commit", "-qm", "big fixture")
+        self.entry["source_commit"] = self.git("rev-parse", "HEAD").strip()
+        self.entry["sha256"] = hashlib.sha256(big).hexdigest()
+        with self.assertRaisesRegex(ValueError, "too large"):
+            self.export()
+        self.assertFalse(self.out.exists())
