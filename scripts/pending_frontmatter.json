@@ -1,0 +1,14 @@
+{
+  "_comment": "Committed pages whose copy block still lacks SKILL.md frontmatter and is deliberately NOT regenerated yet (issue #25). test_committed_site.py requires frontmatter on every page not listed here, and fails if a listed page already has frontmatter or no longer exists, so this list can only shrink. Do not add pages to it to make a failing test pass.",
+  "codeburn": "Held pending redaction decision (issue #25): regenerated text contains a LAN IP, internal domains, org/project UUIDs and ~/.config/secrets paths.",
+  "infisical-lookup": "Held pending redaction decision (issue #25): regenerated text contains internal details.",
+  "delegate": "Held pending redaction decision (issue #25): regenerated text contains internal details.",
+  "discord-notify": "Held pending redaction decision (issue #25): regenerated text contains internal details.",
+  "haiku-storm": "Held pending redaction decision (issue #25): regenerated text contains internal details.",
+  "handoff": "Held pending redaction decision (issue #25): regenerated text contains internal details.",
+  "obs-websocket": "Held pending redaction decision (issue #25): regenerated text contains internal hosts/paths. Also not in categories.json.",
+  "portainer-api": "Held pending redaction decision (issue #25): regenerated text contains internal hosts/paths. Also not in categories.json.",
+  "dogfood-staging": "Held pending classification decision (issue #25): not in categories.json, so the generator holds it back and policy says unclassified skills are not published.",
+  "memory-audit": "Held pending classification decision (issue #25): not in categories.json, so the generator holds it back and policy says unclassified skills are not published.",
+  "ubiquitous-language": "Held pending classification decision (issue #25): not in categories.json, so the generator holds it back and policy says unclassified skills are not published."
+}

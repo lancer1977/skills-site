@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>delegate — Polyhydra Skills</title>
-<meta name="description" content="Route work off the frontier model to a background Codex worker, a Haiku/Sonnet subagent or local Ollama. Use for read-only sweeps that would flood the transcript and for already-specified implementati">
+<meta name="description" content="Route work off the expensive tier -- a Codex CLI worker, a Haiku/Sonnet subagent, or local Ollama -- instead of running it inline. Use for read-only investigation that would flood the transcript (grep">
 <link rel="stylesheet" href="/assets/style.css">
 </head>
 <body>
@@ -12,7 +12,7 @@
 
   <p class="eyebrow"><a href="/">Polyhydra Skills</a> &nbsp;/&nbsp; Agent Workflow</p>
   <h1>delegate</h1>
-  <p class="tagline">Route work off the frontier model to a background Codex worker, a Haiku/Sonnet subagent or local Ollama. Use for read-only sweeps that would flood the transcript and for already-specified implementation, or on &quot;hand this off&quot;, &quot;give it to codex&quot;, &quot;do this cheaper&quot;. Code changes still need an issue first (polyhydra-issue-router).</p>
+  <p class="tagline">Route work off the expensive tier -- a Codex CLI worker, a Haiku/Sonnet subagent, or local Ollama -- instead of running it inline. Use for read-only investigation that would flood the transcript (grep sweeps, log trawls, triage) and to dispatch already-specified implementation, on &quot;hand this off&quot;, &quot;give it to codex&quot;, &quot;use a worker&quot;. Code changes still need a GitHub issue first -- route through polyhydra-issue-router, this is not a way to implement without one.</p>
   <div class="badges"><span class="badge">Agent Workflow</span></div>
   <hr class="rule" />
 
@@ -28,156 +28,16 @@ EOF</pre>
     <h2>Full source</h2>
     <details>
       <summary>SKILL.md — copy everything inside</summary>
-      <pre>---
-name: delegate
-description: &quot;Route work off the frontier model to a background Codex worker, a Haiku/Sonnet subagent or local Ollama. Use for read-only sweeps that would flood the transcript and for already-specified implementation, or on \&quot;hand this off\&quot;, \&quot;give it to codex\&quot;, \&quot;do this cheaper\&quot;. Code changes still need an issue first (polyhydra-issue-router).&quot;
-metadata:
-  dev_forge.category: &quot;core-workflow&quot;
-  dev_forge.stability: &quot;experimental&quot;
----
-
-# Delegate — get work off the expensive tier
-
-&gt; **Resumed 2026-09-21** — Codex dispatch hold was lifted. See memory
-&gt; `feedback_codex_agents_disabled_low_credits` for the history.
+      <pre># Delegate — get work off the expensive tier
 
 The in-session trigger for the
-model-tier delivery loop (`../../docs/workflows/model-tier-delivery-loop.md`).
+[model-tier delivery loop](../../docs/workflows/model-tier-delivery-loop.md).
 That doc defines the tiers; this skill is what makes them get *used* during an
 ordinary session instead of only inside a codeburn run.
 
 Role→tool bindings are canonical in
-`config/agent-roles.yaml` (`../../config/agent-roles.yaml`)
-(`python tools/agent_roles.py &lt;role&gt;` from a dev-forge checkout). Installed as
-a standalone marketplace plugin (no dev-forge checkout present), the same
-lookup is `python scripts/agent_roles.py &lt;role&gt;` run from this skill&#x27;s own
-directory — the packaged copy carries its own `config/agent-roles.yaml`
-alongside `scripts/agent_roles.py` and resolves it relative to itself either
-way.
-
-## Choosing the shape
-
-There is no default topology. Choose the subagent shape for each issue with
-`python3 skills/delegate/scripts/shape_select.py --issue N --repo R --format plan`
-(offline: `--features-json PATH|-`). The rubric, decision order and worked
-examples are in [`references/shape-selection.md`](references/shape-selection.md);
-the plan format is in [`references/execution-plan.md`](references/execution-plan.md).
-An existing `## Execution plan` block on the issue wins over the selector, and a
-shape with `ask_operator=true` is parked for the operator, not dispatched.
-
-## AAH harness (opt-in)
-
-`DELEGATE_CODEX_HARNESS` selects how `delegate-codex.sh` launches the worker:
-
-| Value | Behaviour |
-| --- | --- |
-| `direct` (default) | The script runs `codex exec` itself, exactly as before. |
-| `aah` | The script routes the worker through `aah exec run --backend codex-worker --allow-codex-exec` behind the tiered privacy gate. |
-
-Any other value is refused with exit 1. AAH comes from `AAH_REPO` (default
-`~/code/agentic-agent-harness`) and runs as `&lt;AAH_REPO&gt;/.venv/bin/python -I -m aah`.
-The script refuses when that checkout is missing, or sits inside the worker&#x27;s
-root or new worktree. Optional pass-through variables:
-`DELEGATE_AAH_SESSION_STATE`, `DELEGATE_AAH_LEDGER_DIR` and
-`DELEGATE_AAH_TIMEOUT_S` map to `--session-state`, `--ledger-dir` and
-`--timeout-s`.
-
-### Exit codes (aah mode)
-
-AAH&#x27;s exit code is the script&#x27;s exit code. There is no fallback to `direct`.
-
-| Code | Meaning |
-| --- | --- |
-| 0 | ok |
-| 1 | error: bad input, AAH checkout or interpreter missing, or an AAH run error |
-| 2 | the privacy gate refused the prompt (block tier); nothing was sent |
-| 4 | Codex unavailable |
-| 5 | no worker slot, or the receipt journal was busy |
-| 6 | timeout |
-| 7 | storage uncertain: inspect the receipt before retrying |
-
-### Privacy gate (tiered)
-
-`aah exec gate` runs before `-W` creates anything. A block-tier prompt (private
-key, token shape, bearer header, over-long prompt, scanner error) exits 2 and
-leaves no prompt copy, worktree, branch or lease. A warn-tier prompt
-(`secret_assignment`, `high_entropy`) does not stop the run: the gate prints
-one stderr line, the dispatch proceeds, and the warn codes are recorded in the
-`.aah.json` result (`gate_warn_codes`) and in AAH&#x27;s ledger. The gate is
-hygiene, not a boundary: the sandbox and network flags are the boundary. The
-prompt copy is written 0600 only after the gate passes, and a background
-dispatch records AAH&#x27;s result in `&lt;stem&gt;.aah.exit` and `&lt;stem&gt;.aah.json`, which
-`--report` reads.
-
-### Rollback
-
-Unset `DELEGATE_CODEX_HARNESS` or set `DELEGATE_CODEX_HARNESS=direct`. The
-direct path is unchanged and needs no AAH checkout. Nothing else has to be
-reverted. Details: the AAH
-[Codex worker](https://github.com/Polyhydra-Games/agentic-agent-harness/blob/dev/docs/codex-worker.md)
-doc.
-
-## Worktree lease registry
-
-Before creating a `-W` worker worktree, `delegate-codex.sh` starts
-`worktree_prune.py --repo &lt;repository&gt; --apply` detached in the background, so
-dispatch never waits on it. A lock (`DELEGATE_LOG_DIR/worktree-prune.lock`)
-keeps concurrent dispatches from running two prunes, and output goes to
-`DELEGATE_LOG_DIR/worktree-prune.log`. The prune inventories every linked
-worktree except the main checkout. It removes only proven-removable worktrees
-with no tool owner, including off-layout paths; tool-owned paths are kept.
-Missing, broken, and worktrees containing another registered worktree are
-report-only. It keeps any whose `.git` link was modified in the last 60 minutes
-(`--min-age-minutes`), because a fresh worktree looks merged before its first
-commit. Run `--plan` to see each worktree&#x27;s category without removing anything.
-Use `scripts/worktree_snapshot.py` to preserve worktree commits and eligible edits.
-To preserve all existing worktrees for a dispatch, pass `--no-prune` or set
-`DELEGATE_NO_PRUNE=1`.
-
-`tools/worktree/leases.py` (`../../tools/worktree/leases.py`) is the canonical
-home of the lease registry (ported from dev-forge&#x27;s `tools/worktree_leases.py`;
-`scripts/worktree_leases.py` stays as the standalone copy bundled with this
-skill, with identical state and CLI). `worktree_prune.py` reads the registry:
-it reports each lease&#x27;s issue and never prunes a worktree with an active lease.
-
-**Prune protection for issue branches (worktree/v2, #2344).** `worktree_prune.py`
-adds three categories. `issue-branch-unpromoted`: an `issue/&lt;n&gt;-&lt;slug&gt;` branch
-whose commits are not reachable from `origin/dev` and not covered by a merged PR
-head is never removable, with or without an open PR, a clean tree or a released
-lease. `lane-unmerged`: an `issue/&lt;n&gt;-&lt;slug&gt;--&lt;lane&gt;` worktree whose HEAD is not
-on its issue branch is never removable, even with an upstream, a merged PR for
-the lane branch or a `cleanup-requested` lease. A lane merged into its issue
-branch becomes removable with proof `merged-into-issue-branch` once its lease is
-released (an `active` lane lease reports `leased`); the issue worktree becomes
-removable after the promotion PR merges (`merged-pr-head`) or the branch is in
-`origin/dev` (`in-dev`). Live-process, dirty, too-new and lease protections are
-unchanged. `tools/worktree/worktree_gc.py` applies the same rules: a merged PR
-of the same branch name does not cover later commits on an `issue/*` branch.
-
-**Naming (worktree/v1; v2 in the lane-ownership section below).** Name every issue worktree and branch with
-`tools/worktree/issue_worktree.py` (`../../tools/worktree/issue_worktree.py`)
-(`path`, `start`, `resolve`; standard: `standards/worktree/v1`). The dispatcher
-computes `&lt;issue#&gt;-&lt;slug&gt;` (lanes: `&lt;issue#&gt;-&lt;slug&gt;--&lt;lane&gt;`) and passes the
-name explicitly to each lane; lanes never invent their own names. Resume with
-`resolve --issue N`.
-
-The default registry is
-`~/.config/workstation-kit/worktree-leases.json`. If that file does not exist
-but the legacy `~/.config/dev-forge/worktree-leases.json` exists, the tool
-continues using the legacy file in place; it never migrates or moves registry
-data. An explicit `--registry` path is honored directly.
-
-On hosts where `~/.claude/tools/worktree_leases.py` still points into dev-forge,
-the operator can repoint it to this checkout&#x27;s canonical script (substitute
-the actual workstation-kit checkout path):
-
-```sh
-ln -sfn /path/to/workstation-kit/skills/delegate/scripts/worktree_leases.py \
-  ~/.claude/tools/worktree_leases.py
-```
-
-The operator performs that symlink change; this skill does not modify
-`~/.claude` or either registry path.
+[`config/agent-roles.yaml`](../../config/agent-roles.yaml)
+(`python tools/agent_roles.py &lt;role&gt;`).
 
 **Related, not duplicate:** `skills/polyhydra-issue-router` covers the
 *issue-first* path — start from a GitHub issue, classify it, split cheap prep
@@ -186,7 +46,7 @@ from Codex implementation, produce a handoff. This skill covers the
 which tier should carry it.
 
 **Session-first is a routing decision, not a way around the issue.**
-`AGENTS.md` (`../../AGENTS.md`) requires a GitHub issue for any new slice,
+[`AGENTS.md`](../../AGENTS.md) requires a GitHub issue for any new slice,
 backlog item, or follow-up, and that rule outranks this skill. So:
 
 - **Read-only investigation** — recon, grep sweeps, log trawls, &quot;how does X
@@ -195,9 +55,7 @@ backlog item, or follow-up, and that rule outranks this skill. So:
 - **Anything code-changing** — create or identify the issue first, then route
   the implementation through `polyhydra-issue-router`. Come back here only to
   dispatch work that already has one, and give the worker its own issue-linked
-  worktree lease. Slice claims (who is working a slice, per SD10 of the
-  [spec-docs standard](../../standards/spec-docs/v1/STANDARD.md)) are the
-  pickup record once S1-S2 of slice-claims land.
+  worktree lease.
 
 Reaching for this skill *because* no issue exists is the misuse it has to
 refuse. Convenience is exactly the pressure the issue-first rule exists to
@@ -218,405 +76,19 @@ subtle auth decision gets handed to a worker.
 | --- | --- | --- | --- |
 | **Codex worker** (Muscle) | `skills/delegate/scripts/delegate-codex.sh` | Well-specified implementation: write the code, run the tests, iterate. A contractor working a ticket. | Anything where the spec is still being argued. |
 | **Haiku subagent** (cheap Claude) | `Agent(subagent_type:&quot;Explore&quot;\|&quot;general-purpose&quot;, model:&quot;haiku&quot;)` | High-volume, low-ambiguity reading: grep sweeps, log trawls, &quot;which files touch X&quot;, first-pass triage. | Judgment calls, security review, final verdicts. |
-| **Sonnet subagent** (mid Claude) | `Agent(..., model:&quot;sonnet&quot;)` | Bounded reasoning that produces a *written conclusion* — a focused investigation, a triage write-up, a recommendation. | Writing code. Implementation is Terra&#x27;s lane per `AGENTS.md`; send refactors to the Codex worker, and fan-out slices to parallel Codex workers (see below). |
-| **Local lane** (Support) | `scripts/delegate_local.py` — AAH activities on the loopback llama.cpp model (see [Local lane](#local-lane-aah-activities-on-llamacpp)) | Bulk, sanitized summarisation and triage drafts: `ci-failure-digest`, `pr-body`, `issue-triage`, `seq-error-digest`. | Anything the AAH privacy gate refuses, anything unsanitized, and any verdict. Output is a draft only. |
+| **Sonnet subagent** (mid Claude) | `Agent(..., model:&quot;sonnet&quot;)` | Bounded reasoning that produces a *written conclusion* — a focused investigation, a triage write-up, a recommendation. | Writing code. Implementation is Terra&#x27;s lane per `AGENTS.md`; send refactors to the Codex worker. |
+| **Local Ollama** (Support) | [Ollama code agents](../../docs/features/ollama-code-agents/architecture.md) | Bulk text crunch on the homelab GPUs; condensing verbose output before it reaches the frontier tier. | Anything private or unsanitized — the [Local AI Fabric contracts](../../docs/features/local-ai-capability-fabric/contracts.md) fail closed. |
 | **Stay on the frontier tier** (Brain) | — | Defining what &quot;done&quot; means, judging whether it was met, security and architecture, reviewing a worker&#x27;s diff. | Volume. |
 
 The two Claude lanes are the tiers the delivery loop originally lacked: it
 jumped straight from Codex to local Ollama, leaving nothing between the
 frontier model and the homelab GPUs.
 
-For live runner capacity (the `recommend_runner` tool), see `skills/model-routing-advisor`; this skill stays the tier policy.
-
-The order in which to try lanes (deterministic, local worker, cheap cloud, builder, premium) and its gates are the [lane-order standard](../../standards/lane-order/v1/STANDARD.md). Take the first lane that fits before using the tier table above.
-
-### Local lane (AAH activities on llama.cpp)
-
-Use the local lane for bulk, sanitized summarisation and triage drafts that would
-otherwise cost frontier or Haiku tokens: `ci-failure-digest`, `pr-body`,
-`issue-triage` and `seq-error-digest`. Each one is a narrow, schema-validated
-activity run through the Agentic Agent Harness (AAH) on the loopback
-Qwen3.6-35B-A3B llama.cpp server at `127.0.0.1:8090`.
-
-- **Output is a draft.** A Haiku or Sonnet pass, or the operator, checks it
-  before anyone acts on it.
-- **Privacy gate.** The AAH gate runs before any prompt reaches the model. It
-  refuses input that contains secrets and never sends them (exit 2, nothing
-  dispatched).
-- **No writes outside the local journal.** The lane never writes to GitHub, Seq
-  or any repository. Each run adds one metadata-only receipt to the local AAH
-  journal.
-
-```bash
-python3 skills/delegate/scripts/delegate_local.py list [--json]
-python3 skills/delegate/scripts/delegate_local.py run &lt;activity&gt; --input &lt;path|-&gt; [--json] [--start-if-down]
-```
-
-The wrapper probes `GET http://127.0.0.1:8090/v1/models` (2 second timeout),
-reads `data[0].meta.size`, and always passes `--allow-local-exec` with that size
-to AAH. If the model is down, `--start-if-down` runs
-`~/.claude/skills/qwen-homelab-copilot/scripts/qwen_server_ctl.sh start` once;
-without the flag the wrapper exits 4 with a hint. The AAH checkout comes from
-`AAH_REPO` (default `~/code/agentic-agent-harness`) and the interpreter from
-`AAH_PYTHON` (default `$AAH_REPO/.venv/bin/python`). The endpoint is fixed to
-loopback and nothing else is reached.
-
-| Exit | Meaning |
-| --- | --- |
-| 0 | OK; the draft is on stdout |
-| 1 | Error: bad input, backend unreachable, or AAH not found |
-| 2 | Refused by the privacy gate; nothing was dispatched |
-| 3 | Invalid output: not JSON, or it broke the activity schema |
-| 4 | Local model unavailable: endpoint down, or no model size reported |
-
-AAH&#x27;s own exit code is passed through unchanged. Activity schemas and caps:
-[AAH activities](https://github.com/Polyhydra-Games/agentic-agent-harness/blob/dev/docs/activities.md).
-Backend and privacy gate: [AAH local exec](https://github.com/Polyhydra-Games/agentic-agent-harness/blob/dev/docs/local-exec.md).
-
-### Coding fan-out — parallel workers, not one serial writer
-
-The operator&#x27;s standing global default: non-trivial coding work is **split
-across 2-4 parallel workers by artifact type** (implementation / tests /
-docs / migration), each handed a slice of a *pre-agreed contract*, rather
-than written serially by one agent. This is a dispatch shape, not a lane —
-it is already chosen, not an exception to argue each time, **except for one
-case specific to this repository**: when the slices belong to a single
-issue, dev-forge&#x27;s own worktree-per-issue contract makes that case an
-explicit exception here rather than a default. See &quot;Same-issue fan-out&quot;
-below before assuming it applies without asking. Fan-out across separate,
-independently-shippable issues needs no such exception — it already fits
-the existing pattern in `prompts/muti-agent-work.md`.
-
-**Fan-out applies when the work actually decomposes.** The precondition is
-at least two slices that can be built against the contract without waiting
-on each other. Plenty of tasks don&#x27;t have that — a change threaded through
-one call path, or tests that cannot exist until the implementation does.
-Those are **pipelines, and sequencing them is the correct compliant path**,
-not a failure to comply. Never manufacture independence to hit a worker
-count: artificial slices produce integration conflicts and worker output
-nobody can verify. Decompose honestly, then fan out over whatever genuinely
-came apart.
-
-**Which tier fills the workers is a separate question from whether to fan
-out.** The global roster names a recommended default and approved
-alternatives, and it can be swapped without touching this section. What a
-repository may do is *narrow* that roster — restrict which tier is allowed
-to implement. What a repository does not do is convert genuinely
-independent slices back into one serial writer as a matter of policy. That
-is a different thing from a task that simply doesn&#x27;t decompose.
-
-**In this repository the roster is narrowed to Muscle.** `AGENTS.md`
-mandates GPT-5.6 Terra for implementation and test repair, and it outranks
-this skill — so a dev-forge coding fan-out means **several Codex workers
-dispatched in parallel**, one per contract slice, not Scout subagents
-writing code. Scout&#x27;s binding in
-`config/agent-roles.yaml` (`../../config/agent-roles.yaml`) is unchanged:
-Haiku and Sonnet still do not write code here. Read the narrowing as
-&quot;which tier&quot;, never as &quot;whether to parallelize&quot;.
-
-What makes a fan-out safe, whichever tier fills it:
-
-- **The contract is pinned before dispatch.** Signatures, type shapes,
-  endpoint paths, and file locations are decided first and pasted verbatim
-  into every worker&#x27;s prompt. Workers that each guess at the interface
-  produce slices that don&#x27;t compose — this is the primary failure mode.
-- **The issue-first rule still holds.** Fan-out is a routing decision, not
-  a way to start implementing without a GitHub issue. That gate outranks
-  this section, and each worker still gets its own issue-linked worktree
-  lease.
-- **Every writable worker is isolated.** Splitting along `src/` vs `tests/`
-  vs `docs/` keeps *sources* disjoint, but that alone is not enough:
-  workers that run `git add`, a formatter, a build, or the test suite race
-  on the shared index, generated files, and test output no matter which
-  sources they own. Give each writable worker its own worktree, per
-  `AGENTS.md`&#x27;s worktree-per-session rule. Never let two of them share a
-  branch and a file.
-- **The orchestrator verifies the integrated whole.** A worker&#x27;s &quot;tests
-  pass&quot; is a claim about its own slice, made against an implementation that
-  may still have been in flight elsewhere. Run the real build and suite
-  after integrating; never relay a self-report as a verified result.
-
-### Lane ownership under worktree/v2
-
-Under `standards/worktree/v2` (workstation-kit#2347), same-issue fan-out is the
-standard shape. The orchestrator owns the issue branch `issue/&lt;n&gt;-&lt;slug&gt;` (from
-`origin/dev`, pushed) and its worktree. Each lane owns one
-`issue/&lt;n&gt;-&lt;slug&gt;--&lt;lane&gt;` worktree and branch, cut from the issue branch, named
-by the orchestrator (`issue_worktree.py start --lane`). When a lane&#x27;s Tier-1
-tests pass, the orchestrator merges it locally (`issue_worktree.py merge-lane`,
-`--no-ff`, G-issue grant) and releases the lane&#x27;s lease. Lanes never open PRs and
-never push to `main`; the orchestrator opens the single promotion PR from the
-issue branch into `dev`. The `main`-based integration-branch walkthrough below
-is the older (dev-forge) pattern and applies only where a repo has no `dev`
-branch.
-
-### Same-issue fan-out is an explicit exception here, not a default
-
-`AGENTS.md` states the normal delivery unit plainly: **one issue, one
-worktree, one branch, one pull request.** Same-issue fan-out needs several
-worktrees and branches for a single issue, and no amount of explaining that
-only one of them opens a PR changes what that sentence says. `AGENTS.md`
-outranks this skill, so this skill does not get to redefine &quot;delivery
-unit&quot; on its own authority.
-
-What this repository actually has a standing, uncontested pattern for is
-disjoint-issue parallelism in
-`prompts/muti-agent-work.md` (`../../prompts/muti-agent-work.md`): each
-writable worker owns its own non-overlapping *issue*, exactly one branch
-per issue, full stop. Reach for that first when several independently
-shippable issues are ready — it needs no exception and no operator
-sign-off, because it already satisfies the one-worktree contract as
-written.
-
-**Same-issue fan-out — the multi-worktree pattern below — is available in
-dev-forge only with the operator&#x27;s explicit go-ahead for that specific
-issue**, not as something to reach for on your own judgment the way the
-operator&#x27;s global default authorizes elsewhere. Ask before using it here;
-don&#x27;t infer authorization from the global rule, and don&#x27;t reuse a prior
-yes for a different issue. If it turns out to be needed often enough to
-warrant a standing default, that is an `AGENTS.md` change for the operator
-to make deliberately — not something this skill grants itself by asserting
-its branches don&#x27;t count.
-
-When explicitly authorized, the topology is this — the delivery unit
-stays singular in the sense `AGENTS.md` actually cares about (one thing
-ever reaches `main`), even though it is not singular in the literal
-one-worktree sense:
-
-- **One integration branch owns the issue.** The orchestrator creates it
-  from current `origin/main` and owns it for the whole run. This is the
-  *only* branch that opens a PR for this issue — the delivery unit `AGENTS.md`
-  requires stays singular.
-- **Worker branches are ephemeral plumbing, not delivery units.** They are
-  never pushed as their own PR. If a slice turns out to need its own review
-  and its own PR, that slice was actually a separate issue — split it out
-  and route it through disjoint-issue parallelism instead, not through this
-  section.
-- **Retire the lease properly after coupling — never delete out from under
-  it.** `tools/worktree/leases.py` (`../../tools/worktree/leases.py`) is
-  inventory and reporting only; it has no deletion command, and removing a
-  worker&#x27;s worktree or branch without going through it first bypasses the
-  recovery-anchor check that exists so a coupled worker&#x27;s commits are never
-  silently unrecoverable. Once a slice is coupled:
-  ```bash
-  git update-ref refs/archive/issue-1234-impl &lt;worker-branch-or-commit&gt;
-  python3 tools/worktree/leases.py inspect   # find this worker&#x27;s lease id
-  python3 tools/worktree/leases.py set-state \
-    --id &lt;lease-id-from-inspect&gt; --state cleanup-requested \
-    --recovery-anchor refs/archive/issue-1234-impl
-  ```
-  (The id is a hash of the registered repository+worktree path, not
-  something to invent — always read it back from `inspect`.)
-
-  **This only reaches `clean-to-remove` if the worker branch tip stays a
-  real ancestor of `main`** — the classifier checks ancestry, not just that
-  an archive ref exists. Couple each slice into the integration branch with
-  a real merge (`git merge --no-ff &lt;worker-branch&gt;`), never a cherry-pick,
-  and prefer a merge commit (not squash or rebase) for the final PR to
-  `main` — dev-forge allows all three merge methods, none enforced, so this
-  is a choice each time, not a repo default. Squash or rebase the final PR
-  and no worker lease from that run will ever classify `clean-to-remove`,
-  because the original worker commits are no longer reachable from `main`
-  at all. That&#x27;s expected, not a bug to chase: retire those leases directly
-  (`set-state --state retired`) once the PR has actually merged, verified
-  by hand rather than by the automated classifier.
-
-  Actual worktree/branch removal is, either way, a separate, explicit
-  operator action — this section never automates it. Whichever merge method
-  landed the final PR, retire the lease as part of that same removal step,
-  once the lease is actually observed as `clean-to-remove` (merge-commit
-  path) or you&#x27;ve confirmed the PR merged by hand (squash/rebase path).
-  `inspect` alone can&#x27;t show this: it prints `load_registry()` verbatim, and
-  that classification field only gets computed inside `report`&#x27;s
-  `build_report()` — so check with `report`, not `inspect`:
-  ```bash
-  python3 tools/worktree/leases.py report   # look for this lease under &quot;clean-to-remove&quot;
-  python3 tools/worktree/leases.py set-state \
-    --id &lt;lease-id-from-inspect&gt; --state retired
-  ```
-  Skipping this leaves the lease stuck non-`retired` after its worktree is
-  gone: `inspect_lease()` then reports it as `orphaned` forever instead of a
-  closed-out record, and `register` refuses to reuse that same path while a
-  non-retired lease still claims it. Retire before or immediately after
-  deleting the worktree — never leave the registry pointing at a path that
-  no longer exists.
-- **Worker worktrees branch from the integration branch**, not from `main`,
-  so each slice starts on the same base the others will land on.
-- **Workers never open their own pull requests** and never push to `main`.
-  A worker&#x27;s output is a committed slice on its own branch, nothing more.
-- **The orchestrator couples slices back in a deliberate order**, not
-  whenever they happen to finish: the slice others depend on lands first
-  (implementation before the tests written against it, tests before docs
-  that describe verified behavior). Order is the orchestrator&#x27;s call, made
-  from the contract, and it resolves any conflict at coupling time rather
-  than delegating that to a worker.
-- **Validation runs on the integrated branch**, after coupling — never on
-  a slice in isolation, and never as a sum of per-worker self-reports.
-- **One PR to `main`** from the integration branch, through the guarded
-  entrypoint, once the integrated build and suite actually pass.
-- **Retire the integration worktree&#x27;s own lease once that PR merges** —
-  the same rule as worker leases above, applied to the integration
-  worktree itself: `python3 tools/worktree/leases.py set-state --id
-  &lt;integration-lease-id&gt; --state retired`, then remove the worktree. Every
-  cleanup step described for worker slices only reaches the worker
-  leases; without this step the integration lease is left orphaned
-  indefinitely after the run that created it is otherwise fully closed
-  out.
-
-Dispatching workers requires `--base` explicitly. Without it
-`delegate-codex.sh` branches from the remote&#x27;s own default branch, which
-produces workers hanging off the wrong base — not the topology above, and
-missing any contract or scaffolding commit already sitting on the
-integration branch. Create the integration branch first, confirm the ref
-resolves, then pass it to every worker:
-
-```bash
-# 1. Integration branch owns the issue, cut from this repo&#x27;s actual
-#    delivery base -- into its own leased worktree, never the shared
-#    canonical checkout. AGENTS.md&#x27;s Worktree-Per-Session rule is hard, not
-#    a preference (a session working directly in the primary checkout had
-#    its branch changed out from under it by another concurrent session);
-#    the orchestrator coordinating a fan-out is not exempt from it just
-#    because it isn&#x27;t the one implementing. dev-forge&#x27;s own AGENTS.md
-#    contract (the Global DevOps GitHub-Kanban Contract) requires one
-#    issue/branch/PR delivered to main, and dev-forge has no dev branch
-#    today (checked via the GitHub API: only main exists). Use main, as
-#    this repo actually requires -- do not substitute a dev branch this
-#    repo doesn&#x27;t deliver through, in dev-forge or anywhere else this
-#    example gets copied.
-git fetch origin main
-git worktree add .worktrees/issue-1234-integration \
-  -b feature/1234-integration origin/main
-git -C .worktrees/issue-1234-integration rev-parse --verify feature/1234-integration   # fail fast if it doesn&#x27;t resolve
-python3 tools/worktree/leases.py register \
-  --repository &quot;$PWD&quot; --worktree .worktrees/issue-1234-integration \
-  --owner &lt;you&gt; --issue-url https://github.com/lancer1977/dev-forge/issues/1234
-
-# 2. Every worker branches from THAT local ref -- no push needed; the
-#    dispatcher resolves local refs directly. -W gives it its own leased
-#    worktree; --issue-url ties the lease to the issue.
-skills/delegate/scripts/delegate-codex.sh \
-  --base feature/1234-integration \
-  -W feature/1234-impl \
-  --issue-url https://github.com/lancer1977/dev-forge/issues/1234 \
-  -s workspace-write \
-  -f /path/to/impl-slice.md
-
-skills/delegate/scripts/delegate-codex.sh \
-  --base feature/1234-integration \
-  -W feature/1234-tests \
-  --issue-url https://github.com/lancer1977/dev-forge/issues/1234 \
-  -s workspace-write \
-  -f /path/to/tests-slice.md
-```
-
-A worker that silently starts from the default branch breaks deterministic
-coupling and is easy to miss until integration, so verify the base rather
-than assuming it.
-
-Sequence instead of parallelizing when slices genuinely depend on each
-other — tests that cannot be written until the implementation exists are a
-pipeline, not a fan-out.
-
-For **batch-of-N** work (port ten services, migrate eight repos), drain a
-queue rather than bursting: keep 2-4 workers in flight continuously,
-dispatching the next item as each completion lands, with per-item worktree
-isolation and a durable queue file so the run survives a context
-compaction. Record failures in the queue rather than retrying forever.
-
-## Execution plan block
-
-An issue may carry an optional `## Execution plan` block, filled in when the
-issue is scoped, next to its acceptance tests. It records how the work should
-be executed so orchestrators stop guessing at mode, model and effort. It is a
-recommendation by the issue author, not an authorization. For a spec-backed
-slice the same block may live in the spec at `docs/specs/&lt;slug&gt;.md#plan`
-(anchor `&lt;a id=&quot;plan&quot;&gt;&lt;/a&gt;`); the issue then links `Spec: docs/specs/&lt;slug&gt;.md#plan`
-and honoring rules are unchanged. Read it from current `main`. Full copy-paste
-template and a worked example:
-[`references/execution-plan.md`](references/execution-plan.md).
-
-```markdown
-## Execution plan
-Mode: inline | fan-out
-Orchestrator: sonnet / medium
-
-| Lane | Scope (paths it may write) | Model | Effort | Isolation | Depends on | Verify command |
-|------|----------------------------|-------|--------|-----------|------------|----------------|
-
-Contract (pasted into every lane): &lt;signatures, paths, error codes&gt;
-Escalation: a lane fails its verify twice -&gt; next rung, evidence recorded
-Not delegable: merge, deploy, secrets, trust-boundary decisions
-```
-
-### Mode table
-
-| Mode | Pick it when | Shape |
-| --- | --- | --- |
-| `inline` | One writer, small or docs-only change, pieces not independent. | The orchestrator does the work itself; no lanes beyond one. |
-| `fan-out` | 2-4 independent slices with disjoint write sets and a pinned contract. | Parallel subagents per the coding fan-out section above. |
-
-### Model and effort table
-
-| Lane work | Model | Effort |
-| --- | --- | --- |
-| Read-only recon, grep sweeps, log trawls | haiku | low |
-| Mechanical or well-specified implementation, tests, docs | haiku | medium |
-| Implementation that carries real logic or judgment; a lane that failed twice on haiku | sonnet | medium |
-| Subtle concurrency, process or security-adjacent code; a lane that already failed twice on the rung below | opus | high |
-| Orchestrator for a plan with 2+ lanes | sonnet | medium |
-| Orchestrator for a single-writer (`inline`) plan | the model already running the session | medium |
-
-Pick the lowest row that fits the lane&#x27;s ambiguity, not its size. The Agent
-tool accepts `effort` only when the user or written instructions ask for it;
-the plan is that written instruction.
-
-### Honoring rules
-
-1. **Honor, then escalate.** Run each lane at its stated model and effort. A
-   lane that fails its verify command twice moves up one rung (haiku -&gt; sonnet
-   -&gt; opus; raise effort before model when the failure is reasoning, not
-   capability), and the evidence for the step-up is recorded in the issue or
-   PR. Never silently downgrade a lane below its stated model.
-2. **Deviate only with a recorded reason.** If the orchestrator changes mode,
-   model, effort or scope from the plan, it writes the reason and the change
-   in the issue or PR. A missing plan means normal routing from this skill
-   applies; a missing field means the default row of the tables above.
-3. **Never delegate protected actions.** Merge, deploy, secrets and
-   trust-boundary decisions stay with the orchestrator and the operator,
-   whatever the plan says. A plan cannot grant authority; it also does not
-   replace the issue-first rule or the integration gate.
-
-haiku-storm only points here; `route_lane.py` keeps the final say on its own
-lanes.
-
-## Default lane settings
-
-When this skill must pick a default lane or fan-out and nothing more specific was
-given, it reads agent-settings/v1 through
-`python3 skills/delegate/scripts/delegate_settings.py settings --project &lt;checkout&gt; --json`
-(run from the workstation-kit root). Call it once per dispatch, before choosing a lane.
-It reads three keys only:
-
-| Key | Values | Built-in default | Effect |
-| --- | --- | --- | --- |
-| `workers.default_lane` | `haiku`, `sonnet`, `codex-luna`, `local` | `haiku` | default lane when nothing else chose one |
-| `workers.fanout` | `on`, `off`, `auto` | `auto` | `on` fans out multi-slice coding by default; `off` keeps single-writer by default; `auto` keeps the fan-out rule above |
-| `workers.codex_enabled` | `true`, `false` | `true` | `false` turns a `codex-luna` default into the built-in default, with a note. Operator-only: global layer only |
-
-Precedence, highest first: explicit user instruction; the repo `AGENTS.md` model
-pin; an issue&#x27;s `## Execution plan` block; then these settings; then the built-in
-defaults. Settings only fill the default. An AGENTS.md pin, an Execution plan or an
-explicit instruction wins over any setting, and settings never grant merge, deploy, secret or access
-authority. If the resolver is missing, errors (non-zero exit discards every
-setting) or prints unreadable output, the helper uses the built-in defaults and
-its note says so. Report that note once to the operator when it matters for the lane choice.
-
 ## Offer, don&#x27;t silently absorb
 
 When work in front of you fits a lane above, **put it to the operator as a
 picker before starting** — this is exactly a &quot;which direction&quot; moment under
-the elicitation-first policy (`../elicitation-first/SKILL.md`).
+the [collaboration contract](../../docs/experience/collaboration-contract.md).
 One tap, no typing:
 
 - *Hand to a Codex worker (background)* — say what it will do and that it returns a log path
@@ -626,16 +98,11 @@ One tap, no typing:
 Lead with the recommended lane, label it `(Recommended)`, and say what each
 option **causes** (cost, latency, who reviews the result), not what it is.
 
-Exceptions where you act instead of asking:
+Two exceptions where you act instead of asking:
 
 - Noisy investigation you were going to run anyway (grep sweeps, log trawls) —
   spawn the cheap subagent and keep only the findings. Asking wastes a tap.
 - The operator already chose a lane earlier in the session. Don&#x27;t re-ask.
-- A **coding fan-out across separate issues** (see above) — this is the
-  standing default, already chosen. Dispatch it; don&#x27;t re-offer the picker
-  every time real implementation work shows up. A **same-issue** fan-out is
-  the one exception that still needs an ask, per &quot;Same-issue fan-out&quot;
-  above.
 
 ## Dispatching a Codex worker
 
@@ -651,7 +118,7 @@ Recon, which needs neither:
 
 ```bash
 skills/delegate/scripts/delegate-codex.sh -C /path/to/repo -s read-only \
-  &quot;BASE: &lt;remote&gt;/&lt;branch&gt; @ &lt;full sha&gt;. First run git rev-parse HEAD in the tree; stop and report if HEAD does not exactly match that sha. Summarise how &lt;subsystem&gt; handles &lt;case&gt;. Cite file:line taken at that sha. No changes.&quot;
+  &quot;Summarise how &lt;subsystem&gt; handles &lt;case&gt;. Cite file:line. No changes.&quot;
 ```
 
 Do not copy the first form without `-W`: a writable dispatch straight at a
@@ -669,8 +136,8 @@ per-invocation stem so concurrent workers cannot overwrite each other.
 Two defaults are enforced by the script rather than left to the operator&#x27;s
 ambient Codex config, because inheriting them silently defeats the point:
 
-- **`gpt-6-luna` on `service_tier=&quot;default&quot;`.** Ordinary delegated work is
-  Luna on the default tier per `AGENTS.md` (`../../AGENTS.md`); inheriting a
+- **`gpt-5.6-terra` on `service_tier=&quot;default&quot;`.** Ordinary delegated work is
+  Terra on the default tier per [`AGENTS.md`](../../AGENTS.md); inheriting a
   config set to Sol or a premium tier would put mechanical work on the
   expensive lane this skill exists to avoid. `-m` still overrides.
 - **Writable dispatch into any pre-existing git worktree is refused** — primary
@@ -710,49 +177,8 @@ follow-up question. It needs the goal, the acceptance criteria, the exact
 command that proves it, and the boundary of what it may touch. A vague prompt
 is how a worker burns twenty minutes producing the wrong diff.
 
-Before writing a Codex dispatch prompt, consider checking Sage&#x27;s shared
-knowledge store for relevant prior context. Codex workers are stateless per
-dispatch and cannot access Claude Code&#x27;s local memory files. When the Sage
-MCP server exposes it, use the read-only `search_knowledge` MCP tool scoped to
-the right topic; do not use the admin key for routine reads:
-
-```text
-search_knowledge(query=&lt;terms&gt;, topic=&quot;agentic-memory&quot;, namespace=&lt;user|feedback|project|reference&gt;, limit=&lt;n&gt;)
-```
-
-Raw HTTP `GET {SAGE_BASE_URL}/knowledge/search` with the admin key remains an
-admin/debug fallback only (see the `sage-memory-sync` skill).
-
 **Do not sit and watch it.** Dispatch, do something else, check the log later.
 If nothing else is in flight, say so and hand back — don&#x27;t poll in a loop.
-
-## Dispatcher completion and model evidence
-
-The canonical dispatcher can retry requested `gpt-6-luna` work on
-`gpt-5.6-terra` after an unsupported-model or usage-limit signature. Verify the
-actual log&#x27;s model headers and fallback notices; authentication preflight and a
-requested model flag do not prove which model executed. Report any fallback
-explicitly rather than describing all dispatched work as Luna.
-
-Do not treat dispatcher exit zero as worker success: its worker calls suppress
-nonzero exits with `|| true`, and foreground mode returns zero after printing the
-last-message path. Require the actual submission, committed revision and test
-receipts, then independently verify them. A last-message file alone is not proof
-of completed implementation, passing tests or publication.
-
-## Worker environment preamble — paste into every brief
-
-Open every worker, review or lane brief with this block, verbatim. It addresses the guard trips seen in practice (/tmp writes, bare `env`, compound commands, classifier denials).
-
-```text
-Worker environment:
-- Scratch: write temp files only under $CLAUDE_JOB_DIR/tmp or the scratch path in this brief. Never /tmp (tmp_guard blocks it).
-- Env: never run bare `env` or `printenv` (secret-guard blocks it). To check one variable: `printenv NAME &gt;/dev/null &amp;&amp; echo set`.
-- Commands: prefer one command per Bash call. Avoid long `&amp;&amp;`/`;` chains, `$(...)` substitutions and brace+quote mixes; the harness holds those for approval.
-- Secrets: ~/.config/secrets and *.env files are off limits. Ask the orchestrator for what you need by key name.
-- Git: work in ~/code/&lt;repo&gt;/.worktrees/&lt;issue#&gt;-&lt;slug&gt;. Never push to or open PRs against main. Push with the branch named literally (`git push -u origin &lt;branch&gt;`), never `git push origin HEAD`, a bare `git push` or a `&quot;$VAR&quot;` branch: the closed-list guard asks on those after a commit, checkout or merge in the same command. Report pushed SHAs verified with `git branch -r --contains &lt;sha&gt;`.
-- Read-only lanes: if you cannot write your report file, return the full report in your reply.
-```
 
 ## Rules that survive delegation
 
@@ -772,54 +198,11 @@ Worker environment:
   with the human regardless of who wrote the code.
 - **Default service tier, smallest model that can safely finish.** Never
   premium/priority/fast for volume work, per
-  `prompts/muti-agent-work.md` (`../../prompts/muti-agent-work.md`).
+  [`prompts/muti-agent-work.md`](../../prompts/muti-agent-work.md).
 - **Workers get their own worktree or a scratch clone**, never a live primary
   checkout — an unattended `codex` session has destroyed uncommitted work in a
   primary checkout before (`docs/parked-ideas.md`, 2026-08-03 and 2026-08-05).
-- **Scratch goes in the job tmp dir**, never `/tmp`.
-
-## Delivery process rules
-
-Learned the hard way (estate #492-#496, #578, #590, #611; issue #620). Use the
-[worker brief template](worker-brief.md) for every worker prompt, opening it with
-the [worker environment preamble](#worker-environment-preamble--paste-into-every-brief),
-and run
-[`scripts/session_preflight.sh`](scripts/session_preflight.sh) at session start.
-It is read-only: gh auth, main CI check-runs (exact names `validation`,
-`mise-parity`, `direct-deploy-lint / lint`; duplicates aggregate, any non-green
-means not green; siblings like `validation / extra` are ignored), runner health,
-a worktree summary (total/clean/dirty counts, then only dirty worktrees, capped
-at 20 lines), and open PRs via REST. Only auth and CI
-gate the exit code; runners (may need admin scope), worktrees and PRs are
-informational. From hub dirs (`~/projects/...`) set
-`PREFLIGHT_REPO_DIR=~/code/workstation-kit`, for the same reason as `-R` below.
-
-The worktree report also prints bounded stale-clean candidates. A candidate is
-only a known-clean worktree at least 60 minutes old by the `.git`-link modification-time heuristic
-whose known HEAD is merged into the existing `origin/main` and has no observed
-live process cwd beneath it. Modification-time age is not last activity, idle status, or
-deletion proof; unknown metadata is not a candidate, legacy worktrees are
-preserved, and the report never fetches, prunes, removes, or auto-acts (no automatic removal).
-Open-PR output is a narrow three-check current-HEAD observation for the exact
-`validation`, `mise-parity`, and `direct-deploy-lint / lint` names. It says
-`preflight checks green` only when each has a genuine completed success; missing,
-skipped-only, neutral-only, pending, failed, mismatched-head, API, malformed, or
-incomplete-pagination state is explicitly unavailable or not green. This does not claim merge readiness, branch-policy approval, review, or all-check success.
-
-- **Independent review runs before the PR is opened**, not after. Give review
-  workers the same brief rules (including the transport-shim rule).
-- **One consolidated fix round.** Collect every finding, fix once.
-- **Workers commit only; the orchestrator pushes.** Push once per PR: CI is
-  serialized and takes 30-60 minutes per head, so every extra push restarts
-  it. Announce any CI re-run.
-- **Use `-R lancer1977/workstation-kit`** for `gh pr ready` / `gh pr merge`
-  from hub directories, where the repo is not inferred. Merge still needs its
-  usual confirmation.
-- **Bodies and commits use `Refs #N`, not `Closes #N`**, so the evidence
-  comment is not skipped by auto-close.
-- **gh device-login trap:** if `gh auth status` fails, run `gh auth login -w`
-  and drive the browser step in the SAME turn, or the process times out.
-</pre>
+- **Scratch goes in the job tmp dir**, never `/tmp`.</pre>
     </details>
   </section>
 

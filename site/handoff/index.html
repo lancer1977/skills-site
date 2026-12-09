@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>handoff — Polyhydra Skills</title>
-<meta name="description" content="Split a slice of the conversation into a durable handoff file and launch a fresh session seeded with it, so the old thread can close. Use on &quot;handoff&quot;, &quot;start fresh&quot;, &quot;seed a new agent with this&quot;, &quot;th">
+<meta name="description" content="Split part of the current conversation into a durable handoff file and launch a fresh session seeded with it, so the old thread can close instead of dragging its context forward. Triggers on &quot;handoff&quot;">
 <link rel="stylesheet" href="/assets/style.css">
 </head>
 <body>
@@ -12,7 +12,7 @@
 
   <p class="eyebrow"><a href="/">Polyhydra Skills</a> &nbsp;/&nbsp; Agent Workflow</p>
   <h1>handoff</h1>
-  <p class="tagline">Split a slice of the conversation into a durable handoff file and launch a fresh session seeded with it, so the old thread can close. Use on &quot;handoff&quot;, &quot;start fresh&quot;, &quot;seed a new agent with this&quot;, &quot;this thread is getting long&quot;, or in a new session pointed at a handoff file.</p>
+  <p class="tagline">Split part of the current conversation into a durable handoff file and launch a fresh session seeded with it, so the old thread can close instead of dragging its context forward. Triggers on &quot;handoff&quot;, &quot;hand this off to a new thread&quot;, &quot;close this thread and start fresh&quot;, &quot;this thread is getting long&quot;. Also use when a new session is pointed at a handoff file, to orient before starting work.</p>
   <div class="badges"><span class="badge">Agent Workflow</span></div>
   <hr class="rule" />
 
@@ -28,16 +28,7 @@ EOF</pre>
     <h2>Full source</h2>
     <details>
       <summary>SKILL.md — copy everything inside</summary>
-      <pre>---
-name: handoff
-description: &quot;Split a slice of the conversation into a durable handoff file and launch a fresh session seeded with it, so the old thread can close. Use on \&quot;handoff\&quot;, \&quot;start fresh\&quot;, \&quot;seed a new agent with this\&quot;, \&quot;this thread is getting long\&quot;, or in a new session pointed at a handoff file.&quot;
-license: MIT
-metadata:
-  version: &quot;1.0.0&quot;
-  author: &quot;lancer1977&quot;
----
-
-# Handoff
+      <pre># Handoff
 
 Move one piece of work out of a long-running conversation and into a fresh
 session that inherits nothing but a file.
@@ -91,29 +82,10 @@ Pull live facts rather than trusting recollection of them:
 ```sh
 git -C &lt;repo&gt; status --short --branch
 git -C &lt;repo&gt; log --oneline -10
+gh pr list --state open --head &lt;branch&gt;       # if the work has a PR
+gh issue view &lt;n&gt;                             # if it&#x27;s issue-backed
 git -C &lt;repo&gt; worktree list                   # if work is isolated
 ```
-
-For GitHub state, use `sourcehub_pull_requests`, `sourcehub_pull_request_checks`
-and `sourcehub_work_item` first, scoped to the exact repository and branch or
-issue. Record cache freshness, query time, returned count and completeness.
-A cached PR must match the current head SHA before it supports a current-check
-or review claim. If freshness, coverage or the exact fact is unavailable, use
-the existing budgeted passthrough and record that fallback:
-
-```sh
-kanbanbrain gh -- pr list --repo &lt;owner/repo&gt; --state open --head &lt;branch&gt; --limit 1000 --json number,url,headRefName,headRefOid,baseRefName,state
-kanbanbrain gh -- pr view &lt;n&gt; --repo &lt;owner/repo&gt; --json number,url,state,headRefOid,baseRefName,statusCheckRollup,reviewDecision
-kanbanbrain gh -- issue view &lt;n&gt; --repo &lt;owner/repo&gt; --json number,url,title,state,body,comments,milestone
-```
-
-Read the complete issue decisions and relevant review threads when the handoff
-needs them; a summary or reviewDecision alone does not prove review completion.
-SourceHub coverage gaps for those exact facts use the same budgeted passthrough.
-Mark denied, failed, stale or truncated evidence unknown, not an empty backlog
-or a verified clean state. A list at the limit is incomplete until pagination
-or a narrower query proves coverage. Put unresolved evidence in the handoff,
-rather than filling it from memory. These reads grant no mutation authority.
 
 Confirm the work is actually repo-backed before leaning on any of these —
 `git rev-parse --is-inside-work-tree` — rather than assuming it. Config,
@@ -143,7 +115,6 @@ describes has defeated its own purpose.
 
 **Written:** &lt;absolute date&gt; · **From:** &lt;what the old thread was doing&gt;
 **Where:** &lt;the coordinates that actually exist — see below&gt;
-**Topic:** &lt;[CODE/slug] and topic issue URL, if the work belongs to a topic — see docs/topic-convention.md&gt;
 
 ## The ask
 &lt;What this session is supposed to accomplish. Self-contained — written for
@@ -201,20 +172,11 @@ a deliberate fact.
 Do not silently spawn the new session. Launching is the user&#x27;s call — they
 may want to finish something in the old thread first.
 
-Scoping rules are the `projects` skill&#x27;s, not this skill&#x27;s — read
-`~/.claude/skills/projects/SKILL.md` § launch rather than re-deriving them.
-The parts that matter here:
-
-- cwd at launch is the **only** thing that scopes a session (there is no
-  `--cwd` flag). It keys `claude -c`, `/resume`, the memory dir, and
-  CLAUDE.md discovery.
-- **Touches code** → launch in the repo, bridge the hub:
-  `cd ~/code/&lt;repo&gt; &amp;&amp; claude --add-dir ~/projects/&lt;hub&gt;`
-- **Planning/triage only** → hub root: `cd ~/projects/&lt;hub&gt; &amp;&amp; claude`
-- **The symlink trap:** never launch from `~/projects/&lt;hub&gt;/repos/&lt;repo&gt;`.
-  Claude Code takes the *physical* cwd, so it silently resolves to
-  `~/code/&lt;repo&gt;`, the hub docs drop out of scope, and history lands under an
-  unexpected project dir.
+Scoping and launch mechanics (cwd-only scoping, hub-root-vs-repo, the
+symlink trap, background vs interactive patterns) belong to the `projects`
+skill — read `~/.claude/skills/projects/SKILL.md` § launch for those, not
+restated here. What&#x27;s specific to a handoff is the payload: point the new
+session at the handoff file instead of an ad-hoc opening prompt.
 
 Background (can be run directly; shell functions aren&#x27;t available to the Bash
 tool, so use full commands, and always label with `-n`):
@@ -237,26 +199,6 @@ name the file path so they can find it if they don&#x27;t launch immediately.
 
 ---
 
-# Hub handoff
-
-When the thread being closed is an orchestrator hub (PRs in flight, held items), do
-not hand-write the state. Keep it in the durable hub queue and generate the prompt:
-
-```sh
-python tools/hub/hub_queue.py add --id X --kind pr --ref owner/repo#N --summary &quot;...&quot; --next &quot;...&quot;
-python tools/hub/hub_queue.py move X in-flight|held|done|failed [--reason ...]
-python tools/hub/hub_queue.py set-hub &lt;name&gt;      # default label is the short hostname
-python tools/hub/handoff.py --refresh --out ~/.claude/handoffs/&lt;hub&gt;-&lt;date&gt;.md
-```
-
-The queue lives at `$HUB_QUEUE` or `~/.local/state/workstation-kit/hub-queue.json`;
-writes take a lock, so parallel lanes can share it.
-`--refresh` re-reads each PR head and state through the budgeted `kanbanbrain gh --` passthrough, or a read-only raw PR read (recorded as an audit row) only when that passthrough is not installed (a budget skip is never retried raw; both failing shows as unknown), and flags drift;
-`--write-back` also saves the live head and state (which clears the drift flag next run). The result
-replaces the Step 3 file for hub threads; launch it as in Step 4.
-
----
-
 # Read side
 
 Invoked in a fresh session that was pointed at a handoff file.
@@ -266,8 +208,7 @@ Invoked in a fresh session that was pointed at a handoff file.
 2. **Verify before trusting.** A handoff is a snapshot of a moment that has
    since passed. Between writing and reading, CI may have finished, a PR may
    have merged, a branch may have moved. Re-run the cheap checks — `git
-   status`, the SourceHub-first/budgeted GitHub checks from Step 2, and the
-   acceptance command — and say plainly if reality
+   status`, `gh pr view`, the acceptance command — and say plainly if reality
    has drifted from the file rather than proceeding on stale notes.
 3. **Honor &quot;Decided&quot; and &quot;Ruled out&quot;.** They exist to stop you re-deriving
    settled ground. If you think a decision was wrong, say so in one sentence
@@ -283,15 +224,13 @@ worse than no handoff, because it reads as authoritative.
 
 ## Ending a turn
 
-Per this user&#x27;s standing preference (MAID — see global CLAUDE.md): end with
-`AskUserQuestion` offering real next actions, not prose to reply to by
-typing.
+Every handback here still ends in a picker — see CLAUDE.md&#x27;s MAID section
+for the rule, not restated here.
 
 - **Write side** — launch background now / print the interactive command /
   adjust the slice / stop here.
 - **Read side** — start on step 1 / re-verify drifted state first / adjust
-  scope before starting.
-</pre>
+  scope before starting.</pre>
     </details>
   </section>
 

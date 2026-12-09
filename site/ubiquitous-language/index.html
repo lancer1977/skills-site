@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ubiquitous-language — Polyhydra Skills</title>
-<meta name="description" content="Shared glossary for terms that get conflated across projects: Version, Stage/Tier, Delivery Phase (V0/V1), MFD Phase (Phase 0, R-numbers) and epic/issue/PR. Use when &quot;V1&quot;, &quot;Phase 0&quot;, &quot;shipped&quot; or &quot;dev">
+<meta name="description" content="Shared glossary for terms that keep getting conflated across projects -- Version, Stage/Tier, Delivery Phase (V0/V1), MFD Phase (Phase 0 / R-numbers), and the task hierarchy (epic/issue/PR). Use when ">
 <link rel="stylesheet" href="/assets/style.css">
 </head>
 <body>
@@ -12,7 +12,7 @@
 
   <p class="eyebrow"><a href="/">Polyhydra Skills</a> &nbsp;/&nbsp; Uncategorized</p>
   <h1>ubiquitous-language</h1>
-  <p class="tagline">Shared glossary for terms that get conflated across projects: Version, Stage/Tier, Delivery Phase (V0/V1), MFD Phase (Phase 0, R-numbers) and epic/issue/PR. Use when &quot;V1&quot;, &quot;Phase 0&quot;, &quot;shipped&quot; or &quot;dev&quot; may mean something else here, or when projects&#x27; numbering schemes overlap.</p>
+  <p class="tagline">Shared glossary for terms that keep getting conflated across projects -- Version, Stage/Tier, Delivery Phase (V0/V1), MFD Phase (Phase 0 / R-numbers), and the task hierarchy (epic/issue/PR). Use when scoping or reporting status and it&#x27;s unclear whether &quot;V1&quot;, &quot;Phase 0&quot;, &quot;shipped&quot;, or &quot;dev&quot; means the same thing here as it did on another project, or when two projects use overlapping numbering (S-steps, R-numbers, waves) that shouldn&#x27;t be assumed to line up.</p>
   <div class="badges"><span class="badge">Uncategorized</span></div>
   <hr class="rule" />
 
@@ -28,16 +28,7 @@ EOF</pre>
     <h2>Full source</h2>
     <details>
       <summary>SKILL.md — copy everything inside</summary>
-      <pre>---
-name: ubiquitous-language
-description: &quot;Shared glossary for terms that get conflated across projects: Version, Stage/Tier, Delivery Phase (V0/V1), MFD Phase (Phase 0, R-numbers) and epic/issue/PR. Use when \&quot;V1\&quot;, \&quot;Phase 0\&quot;, \&quot;shipped\&quot; or \&quot;dev\&quot; may mean something else here, or when projects&#x27; numbering schemes overlap.&quot;
-license: MIT
-metadata:
-  version: &quot;1.0.0&quot;
-  author: &quot;lancer1977&quot;
----
-
-# Ubiquitous language
+      <pre># Ubiquitous language
 
 Five different axes get called &quot;version,&quot; &quot;stage,&quot; or &quot;status&quot; across this
 portfolio. They are independent — a thing can be V1, in the `dev` tier, on
@@ -50,31 +41,9 @@ the recurring confusion this skill exists to fix.
 |---|---|---|---|
 | **Version** | Which build? | semver tag (`v1.4.3-telemetry.1`), package/image tag | One repo/artifact. A multi-repo delivery has one version *per repo* — they are not synonyms. (`xu4-support v0.1.2` and `xu4 engine v1.4.3-telemetry.1` are two different numbers for one delivery, not a mismatch to reconcile.) |
 | **Stage / Tier** | Where is it running? | `dev` (safe QA/rapid-test tier — not &quot;staging&quot;, see [[feedback_dev_means_staging_tier]]) → `production` | One deployment target. Orthogonal to version and delivery phase. |
-| **Delivery Phase** | How mature is the product? | V0 → V1 (defined below; this skill is the single definition) | Something can be V0 code already live in `production`, or V1-defined work still sitting in `dev`. |
+| **Delivery Phase** | How mature is the product? | V0 (inventory state — working/partial/stale code, no release claim) → V1 (smallest coherent, released outcome) | Per the `v1-delivery-shaping` skill. Something can be V0 code already live in `production`, or V1-defined work still sitting in `dev`. |
 | **MFD Phase** | Is this approved to build? | Phase 0 (scoping/approval gate) → approved → implementing. R1, R2, ... R9 are requirement checkpoints *inside one Phase 0 packet* | Per the `mapped-frontier-development` skill. R-numbers reset per packet/issue — R6 on one issue has no relationship to R6 on another. |
 | **Task hierarchy** | What&#x27;s the unit of work and how far along is it? | Epic → Issue → Sub-issue → PR | GitHub-native. See below for the states between &quot;opened&quot; and &quot;live.&quot; |
-
-## V0 and V1 (single definition)
-
-This section is the one canonical definition of V0 and V1. Other skills
-(`v1-delivery-shaping`, `goal-generator`) point here and must not restate it.
-
-- **V0** is an inventory state: working, partial, stale, experimental, or
-  contradictory code with no release claim. Every project is V0 until its V1
-  definition is explicitly recorded.
-- **V1** is the smallest coherent, useful outcome for a named user and
-  supported environment, with stated non-goals and a release boundary. It is
-  recorded in the project&#x27;s main epic.
-- **V1.x / V2 / V2.x** are goal-ladder labels used by `goal-generator`: V1.x
-  refines V1 without changing its intent, V2 is the next major capability, V2.x
-  refines V2. They label increments of the Delivery Phase axis only; they are
-  never a semver tag or a deployment tier.
-- V0/V1 is independent of the repo version tag (Version axis), the deployment
-  tier (Stage / Tier axis), and MFD Phase 0. A V0 project can be live in
-  `production`, and V1-defined work can still sit in `dev`.
-
-How to shape V1 (process, templates, QA task) lives in `v1-delivery-shaping`;
-how to pick the next goal on the ladder lives in `goal-generator`.
 
 Anything else that looks like a version/phase marker but isn&#x27;t one of the
 above — epic-local step letters (`S2`, `S4`...), a retirement &quot;wave&quot; number,
@@ -109,43 +78,14 @@ Omit an axis only when it&#x27;s genuinely not applicable (e.g. a docs-only PR h
 no version/tier). Don&#x27;t collapse multiple axes into one word like &quot;done&quot; or
 &quot;shipped.&quot;
 
-## Planning labels are code words too
-
-Labels are read by tools as well as people, so a label name is a term in this
-glossary. Owner decisions for the issue-tracking context:
-
-- **Model tier is not Tier.** Labels that pick which model works an issue are
-  `model:sol` / `model:terra`, never `tier:*`. `tier` stays the deployment axis
-  above.
-- **Readiness is computed, never a label.** READY / blocked / protected are
-  recomputed each run from stored facts; a stored readiness label goes stale.
-  `pr-ready`, `status:ready`, `agent-ready`, `qa:ready` are retired;
-  `burn-ready` and `codeburn` remain only until CodeBurn reads computed readiness.
-- **`security` is a topic; `protected:&lt;category&gt;` is the approval gate**
-  (auth, secrets, access, deploy, production, release, ci-infra, product, cost,
-  destructive, external-comms). Do not infer the gate from the topic.
-- **Kinds of term:** stored (a declared fact, closed value set), computed
-  (derived, never stored), local (`lane:`, `wave:`, `segment:`: one repo or
-  program only). `initiative:` is cross-repo, not local.
-- Existing issues are relabeled per repo when that repo adopts, dry run first;
-  never a bulk relabel. No alias is retired while a tool still reads it.
-
-The canonical, versioned vocabulary (term IDs, bounded contexts, aliases,
-deprecation) is owned by MFD&#x27;s ubiquitous-language work. Add or change
-portfolio terms there, not by starting a parallel glossary, schema or label
-standard; this section only records decisions already made.
-
 ## Related skills
 
 - `mapped-frontier-development` — owns the MFD Phase / R-number lifecycle in
   full; this glossary just places it relative to the other axes.
-- `v1-delivery-shaping` — owns the process for shaping V1 (epic, stories, QA
-  task); the V0/V1 definition itself lives in this skill.
-- `goal-generator` — owns goal-ladder planning; uses the V1/V2 labels defined
-  here.
+- `v1-delivery-shaping` — owns the V0/V1 delivery-phase definition in full;
+  same relationship.
 - `memory-audit` — periodically checks whether project memories are using
-  these terms consistently, among other hygiene checks.
-</pre>
+  these terms consistently, among other hygiene checks.</pre>
     </details>
   </section>
 

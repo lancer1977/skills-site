@@ -28,15 +28,7 @@ EOF</pre>
     <h2>Full source</h2>
     <details>
       <summary>SKILL.md — copy everything inside</summary>
-      <pre>---
-name: infisical-lookup
-description: Safely discover which Infisical project/env/path a secret key lives at, or list what keys exist somewhere -- without ever printing, logging, or writing a secret VALUE. Use before adding a sibling secret next to an existing one, or any time you need to know &quot;where does key X live&quot; without already knowing the value.
-metadata:
-  dev_forge.category: &quot;identity-secrets&quot;
-  dev_forge.stability: &quot;stable&quot;
----
-
-# Infisical Lookup
+      <pre># Infisical Lookup
 
 ## Why this exists
 
@@ -73,16 +65,10 @@ scratch under time pressure.
 ## Commands
 
 ```bash
-scripts/infisical-list-projects.sh [--find SUBSTRING]
 scripts/infisical-list-folders.sh --project PROJECT_ID [--env ENV] [--path PATH]
 scripts/infisical-list-keys.sh --project PROJECT_ID [--env ENV] [--path PATH] [--recursive] [--find SUBSTRING]
 ```
 
-- `infisical-list-projects.sh` — lists accessible project name, slug, and ID
-  only, as JSON. Use `--find radio` to match name or slug without knowing a
-  project ID. An empty array means no accessible project matched; it does not
-  establish that the project does not exist elsewhere. This command uses the
-  Infisical project-list API and requires a token authorized to list projects.
 - `infisical-list-folders.sh` — lists folder names under a path. Folder
   structure is metadata, not secret data, so this is safe without any special
   handling — use it first to discover the project&#x27;s folder layout (most
@@ -93,36 +79,7 @@ scripts/infisical-list-keys.sh --project PROJECT_ID [--env ENV] [--path PATH] [-
   project/env/path. Use `--find SUBSTRING` to check &quot;does a key like this
   already exist&quot; or &quot;where does key X live&quot; across a known folder.
 
-## Open a folder in the browser
-
-To open a project environment and folder in Infisical, use the current
-org-scoped format:
-
-```text
-https://secrets.polyhydragames.com/organizations/&lt;orgId&gt;/projects/secret-management/&lt;projectId&gt;/secrets/&lt;env&gt;?secretPath=%2F&lt;folder&gt;
-```
-
-The Polyhydra organization ID is `3cf25efe-7804-478d-a0dd-65770e61c380`.
-
-Do not use the known-stale format below; it can redirect to the projects page
-or render a 404 page in the current Infisical UI:
-
-```text
-https://secrets.polyhydragames.com/secret-manager/&lt;projectId&gt;/secrets?env=&lt;env&gt;&amp;secretPath=%2F&lt;folder&gt;
-```
-
-`secret_infisical_shortcut_url` still emits the stale format until
-https://github.com/lancer1977/secret-source/issues/64 lands. Rewrite its output
-into the org-scoped format before opening it in the browser.
-
-For example, the channelcheevos project, `prod` environment, and `/valheim`
-folder use:
-
-```text
-https://secrets.polyhydragames.com/organizations/3cf25efe-7804-478d-a0dd-65770e61c380/projects/secret-management/33bc81e3-2bdb-484c-8d24-14f6228d28d5/secrets/prod?secretPath=%2Fvalheim
-```
-
-Token resolution (all three scripts, in order): `INFISICAL_TOKEN` env var if
+Token resolution (both scripts, in order): `INFISICAL_TOKEN` env var if
 already set; else `INFISICAL_CLIENT_ID`/`INFISICAL_CLIENT_SECRET` (env or
 `~/.config/secrets/infisical.env`) exchanged via `infisical login --method
 universal-auth`. Same resolution order most repos&#x27; `scripts/lib/secrets.sh`
@@ -130,19 +87,6 @@ already use, so it works out of the box on machines already set up for
 homelab work.
 
 ## Non-negotiables
-
-The lookup wrappers disable tracing for their entire process, retain the
-environment-only universal-auth secret handoff, and stop before a read when
-login returns no token. Folder lookup buffers metadata in memory and suppresses
-failed provider output, returning a fixed diagnostic and the provider&#x27;s exit
-status. Validate these paths without real credentials or a real CLI:
-
-```bash
-python3 -m pytest -q skills/infisical-lookup/scripts/test_infisical_tracing.py
-```
-
-The tests use fake tokens, a fake CLI and isolated homes. They do not qualify a
-real client installation or authorize credential/access changes.
 
 - Never run `infisical secrets` (any form) without piping its output straight
   into `jq` (or discarding it) in the same command. If you need to eyeball
@@ -176,8 +120,7 @@ real client installation or authorize credential/access changes.
 `secret-apply` (same skills directory) is the write-side counterpart — once
 you know where a key needs to live (via this skill), `secret-apply.sh` is
 what actually applies a new/rotated value there without it touching an agent
-transcript.
-</pre>
+transcript.</pre>
     </details>
   </section>
 

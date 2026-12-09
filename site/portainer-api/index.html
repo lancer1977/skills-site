@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>portainer-api — Polyhydra Skills</title>
-<meta name="description" content="Inspect Portainer environments, stacks, services, containers and logs read-only through its HTTP API (deploys use portainer-deploy): diagnose state, fetch stack files, compare deployed vs intended com">
+<meta name="description" content="Manage Portainer environments, stacks, services, containers, and logs through the Portainer HTTP API. Use when the user wants you to inspect or update Portainer-managed stacks, restart or diagnose con">
 <link rel="stylesheet" href="/assets/style.css">
 </head>
 <body>
@@ -12,7 +12,7 @@
 
   <p class="eyebrow"><a href="/">Polyhydra Skills</a> &nbsp;/&nbsp; Uncategorized</p>
   <h1>portainer-api</h1>
-  <p class="tagline">Inspect Portainer environments, stacks, services, containers and logs read-only through its HTTP API (deploys use portainer-deploy): diagnose state, fetch stack files, compare deployed vs intended compose. On a local token HTTP 401, redistribute the shared Infisical PORTAINER_MCP_TOKEN with secret-apply before minting.</p>
+  <p class="tagline">Manage Portainer environments, stacks, services, containers, and logs through the Portainer HTTP API. Use when the user wants you to inspect or update Portainer-managed stacks, restart or diagnose containers/services, fetch stack files, compare deployed vs intended compose content, or troubleshoot Traefik/Swarm/container state without using the Portainer web UI.</p>
   <div class="badges"><span class="badge">Uncategorized</span></div>
   <hr class="rule" />
 
@@ -28,133 +28,47 @@ EOF</pre>
     <h2>Full source</h2>
     <details>
       <summary>SKILL.md — copy everything inside</summary>
-      <pre>---
-name: portainer-api
-description: &quot;Inspect Portainer environments, stacks, services, containers and logs read-only through its HTTP API (deploys use portainer-deploy): diagnose state, fetch stack files, compare deployed vs intended compose. On a local token HTTP 401, redistribute the shared Infisical PORTAINER_MCP_TOKEN with secret-apply before minting.&quot;
-metadata:
-  dev_forge.category: &quot;homelab-ops&quot;
-  dev_forge.stability: &quot;core&quot;
----
-
-# Portainer API
+      <pre># Portainer API
 
 Use this skill when Portainer is the control plane or source of truth for a Docker/Swarm deployment.
 
-Use this skill for read-only diagnosis. Route any stack change through [`portainer-deploy`](https://github.com/lancer1977/workstation-kit/blob/dev/skills/portainer-deploy/SKILL.md).
-
-## GitHub package-version reads
-
-Use SourceHub first for any available package/version fact, verifying freshness,
-repository/package identity and completeness. Cached PR/check summaries alone do
-not identify a deployable image digest. When the package fact is unavailable,
-use `kanbanbrain gh -- api /users/lancer1977/packages/container/&lt;pkg&gt;/versions --paginate`
-and record that budgeted fallback, query time and returned count. Reconcile all
-pages before claiming completeness. Failed, denied, stale or incomplete reads
-are unknown; do not select a replacement image from missing evidence.
-
-Bind the CI-published immutable digest to the intended source revision using
-its producing CI/provenance evidence. A version ID, tag or list ordering alone
-is not that proof. This read route grants no image-pin, main merge, credential
-or deployment approval; the existing release and rollback rules still apply.
-
-## Which tool for X
-
-| Need | Use | Never |
-| --- | --- | --- |
-| Status of a stack | MCP `portainer_stack_status` (fallback: `portainer-stack.py status &lt;stack&gt;`) | Raw `GET /api/stacks`, unfiltered `docker inspect` |
-| Deploy plan (dry run) | MCP `portainer_stack_deploy_plan` | Skipping the plan |
-| Logs | MCP `portainer_stack_log_summary` | Raw container or service JSON |
-| Verify | MCP `check_certificate_hostname`, `diagnose_hostname_routing`, `portainer_stack_log_summary`, `compare_stack_to_inventory`; manual openssl as fallback | Treating &quot;Running&quot; as done |
-| 401 token recovery | `scripts/portainer_401_recover.sh` (401 section): redistributes shared `PORTAINER_MCP_TOKEN` with `secret-apply` | Minting a new token first; pasting a token in chat |
-
-For deploy, restart, rollback, digest changes, migration, restore, first create or adoption, use [`portainer-deploy`](https://github.com/lancer1977/workstation-kit/blob/dev/skills/portainer-deploy/SKILL.md) and its approval rules.
-
-## Value-blind read boundary (#636)
-
-For agent stack/service/container inspection, use the existing homelab-gitops
-`scripts/portainer-stack.py status` and names-only `env-audit` routes instead of
-raw stack lists/files, Docker container JSON, service/task inspection, or
-unfiltered `docker inspect`. Source reference: homelab-gitops
-`ea963216391e8968e966c399196186ced568ef0d`; reconcile the helper revision before
-activation. Never execute its credential bootstrap merely to test the guard.
-
-Workstation Kit ships `hooks/portainer_env_guard.py` with proposed client
-matcher `mcp__portainer__.*|Bash` and read-only installer/parity drift checks.
-Unknown matched proxy paths/envelopes and malformed matched input are denied
-with a neutral message. Explicit proxy compatibility is GET/HEAD for `/_ping`,
-`/version`, `/info`, `/containers/json`, `/images/json` (optional Docker API
-version prefix). Other Portainer MCP operations are not a blanket ban.
-Inspect projections containing Env/Config, whole-root output and dynamic
-templates are denied; benign projections such as State.ExitCode and image
-Architecture remain compatible. This static Bash accidental-read guard does not evaluate commands or
-provide a sandbox against malicious obfuscation, aliases, wrappers or scripts.
-Docker&#x27;s special `--format json`/`--format=json` mode is whole-object output
-and is denied; scoped Go templates such as `{{json .State}}` remain compatible.
-Command substitutions are also outside this finite source classifier; do not
-use substitutions or wrappers to bypass the safe-helper read boundary. Dynamic
-inspect templates are conservatively denied because their fields cannot be
-determined without expansion. These compatibility limits require review in
-the separately authorized activation check, not a universal shell-safety claim.
-
-This skill owns the read boundary from #636. [`portainer-deploy`](https://github.com/lancer1977/workstation-kit/blob/dev/skills/portainer-deploy/SKILL.md) owns the stack-change workflow.
-Verify actual installed MCP metadata and obtain separate installation/client
-authority before activation. Source fixtures do not prove installed denial,
-working authenticated status, or actual-home parity (A1–A3 remain separate).
-Do not use the raw inspection tasks below to bypass this read boundary.
+Prefer read-only inspection first, then make the smallest safe change.
 
 ## Quick workflow
 
-Value-blind, pinned-helper read-only inspection procedure (6 steps; fixed-scope reader fixtures in [Portainer workflows](references/portainer-workflows.md)): `references/read-only-helper-workflow.md`.
+1. Load auth from the local secrets file.
+2. Resolve the correct endpoint/environment ID.
+3. Inspect the stack, service, or container before making changes.
+4. For stack updates, fetch the current stack file first.
+5. Make one deliberate change and verify the result.
 
-## When local Portainer auth returns 401
+## Auth bootstrap
 
-A 401 from this machine&#x27;s env file means that copy failed. It says nothing about the shared token. Redistribute the shared token. Minting is the last resort, and it is one shared token, never one token per host, workflow, or date.
+Use the helper script for shell-safe auth/bootstrap:
+- `scripts/portainer_env.sh`
 
-Canonical shared access token:
+The helper scripts source `scripts/lib/secrets.sh` and load optional local secrets from `~/.config/secrets/polyhydra.env` automatically. Put a Portainer API key there as `PORTAINER_TOKEN=ptr_...` and keep the file readable only by its owner. The helper is silent and exposes authenticated requests through `portainer_curl`; do not add credentials to curl arguments manually.
 
-| | |
-| --- | --- |
-| Infisical project | `homelab-core` (UUID `7a7af8e8-cc73-4652-9611-c0e0ff9aa8a3`, recorded in `skills/linode-wg-peer/scripts/linode-wg.sh`; confirm the slug with `skills/infisical-lookup/scripts/infisical-list-projects.sh --find homelab-core`, names and ids only) |
-| Env / path / key | `prod` / `/arch-server/values/portainer` / `PORTAINER_MCP_TOKEN` |
-| Host file the MCP launcher reads | `PORTAINER_MCP_TOKEN` in `~/.config/secrets/portainer.env` |
-| Known-good host file | arch-server&#x27;s copy of that same file and key |
-| Probe | `GET /api/users/me` with header `X-API-Key`, expect `200` |
+When you need exact request patterns or endpoint guidance, read:
+- `references/portainer-workflows.md`
+- `references/stack-updates.md`
+- `references/traefik-debug.md`
 
-`PORTAINER_READONLY_TOKEN` lives at the same Infisical path and is a narrower key. Leave it alone. A live read-only token is not a probe of `PORTAINER_MCP_TOKEN`, and it is not the value to write into `PORTAINER_MCP_TOKEN`.
+## Local assumptions
 
-1. **Name the copy that failed.** Record the file and key (names only). List sibling key names with `grep -oE &#x27;^[A-Z][A-Z0-9_]*=&#x27;` on that file. That lists names, not values. Do not `source` the file, print a line, or open zenity / a hidden paste prompt / the Portainer UI.
-2. **Probe the shared token, then write only if it returns 200.** On the stale host, `secret-apply --from-infisical` is the probe and the redistribute. `--verify` calls `GET /api/users/me` and aborts with no target written unless the status is 200. `--dry-run` exits before the fetch, so it cannot probe. On a host whose `portainer.env` is already known good (arch-server), use `--value-from-env` of that file instead of the stale one. Run that check on the known-good host. Failing to read another machine is not HTTP 401.
-3. **Write the declared copies in that same command.** Always include `~/.config/secrets/portainer.env:PORTAINER_MCP_TOKEN`. Add another `--env-target` for an existing `PORTAINER_TOKEN` key in a local env file (including `~/.config/secrets/polyhydra.env`, which `portainer_env.sh` prefers over `PORTAINER_MCP_TOKEN`). Do not create a new key name. `secret-apply` replaces the named key and leaves other keys in the file, including `PORTAINER_READONLY_TOKEN`.
-4. **Read the status file, digits only.** `--verify` output is discarded, so the verifier writes the HTTP code to `PORTAINER_PROBE_STATUS`. `200` means the shared token is live and the targets were written. Stop. `401` from this canonical probe means the shared token itself was rejected. Only then follow secret-source `docs/portainer-lifecycle-adapter.md` and [secret-source #93](https://github.com/lancer1977/secret-source/issues/93): one rotation, staged as `PORTAINER_TOKEN_NEXT` or the shared `PORTAINER_MCP_TOKEN` key. Never mint a token named for the workflow, host, or date (the forbidden shape is `portainer-stack-cli sky-catchy 2026-11-06`). An empty status file, `000`, an Infisical auth or missing-key error, or any other HTTP code means the probe did not prove the shared token is dead. Fix the probe. The homelab `:9443` listener uses a lab certificate, so the probe verifies against the pinned `~/.config/portainer/public.pem` (override the path with `PORTAINER_PUBLIC_CERT`) and never skips verification: no `-k`/`--insecure`, and `PORTAINER_TLS_VERIFY` is no longer honoured (any value other than `1` is rejected). A missing certificate exits 1 before any request is sent. A TLS failure is `000`, not a reason to mint.
-5. **Password minting is out of scope.** Do not call `POST /api/auth`, do not store `PORTAINER_PASSWORD`, and do not use the legacy username/password exchange in `scripts/portainer_env.sh`.
-
-Print nothing but the HTTP status. Do not print token values, webhook URLs, or raw Portainer envelopes (`/api/users/me` included). Access tokens use `X-API-Key`. A 401 from `Authorization: Bearer` is not a dead access token.
-
-Run `scripts/portainer_401_recover.sh`. It holds the `secret-apply --from-infisical ... --verify ... --env-target` command, prints only the HTTP status, and exits 0 only on a 200 probe:
-
-```bash
-skills/portainer-api/scripts/portainer_401_recover.sh
-# known-good host, or extra declared copies:
-skills/portainer-api/scripts/portainer_401_recover.sh --value-from-env ~/.config/secrets/portainer.env:PORTAINER_MCP_TOKEN
-skills/portainer-api/scripts/portainer_401_recover.sh --env-target ~/.config/secrets/polyhydra.env:PORTAINER_TOKEN
-```
-
-`--yes` is appropriate in the script because `--verify` is the write gate: a non-200 writes nothing. Pass further `--env-target FILE:KEY` arguments to the script for other declared copies. The command flags and the no-paste rule are also in secret-apply (`../secret-apply/SKILL.md`).
-
-## Setup, auth and local assumptions
-
-Shell auth bootstrap (`scripts/portainer_env.sh`), the setup pointer to the homelab MCP read tools (`scripts/setup-portainer-mcp.sh`, registers nothing), Portainer URL/endpoint/token-copy assumptions: `references/auth-and-setup.md`. Prefer the `mcp__homelab__portainer_*` read tools; the raw `mcp__portainer__*` MCP is no longer registered by setup (#3577). Portainer URL is `https://portainer.polyhydragames.com` (trusted cert); endpoint `r620` is usually ID 2 (verify).
+Common local setup:
+- Portainer URL: `https://192.168.0.21:9443`
+- Common endpoint: `r620` (often endpoint ID `2`, but verify)
+- Secrets file: `~/.config/secrets/polyhydra.env`
 
 ## Safety rules
 
 - Inspect before restarting or redeploying.
-- Capture the current stack file before any change (`scripts/backup_stack.sh`); deploys themselves belong to `portainer-deploy`.
+- For stack updates, capture the current stack file before overwriting it.
 - Do not claim a redeploy succeeded unless you verify the API response and post-change state.
 - Do not enable curl verbose/trace output for authenticated requests or print resolved credentials.
-- **Any** raw Portainer stack, service or container API response can contain live secrets (stack `Env[]`, compose `environment:` values, `docker inspect` `.Config.Env`). Never print one unfiltered, whichever endpoint or script produced it.
-- Stack compose reads use curl&#x27;s normal TLS certificate verification; trust the Portainer endpoint certificate through the host&#x27;s CA store before using this reader.
-- To read a stack&#x27;s compose, use `scripts/stack_compose.sh &lt;id&gt;`: it prints the compose with every `environment:` value masked and never prints the API envelope or `Env[]`. `scripts/stack_compose.sh &lt;id&gt; --raw &lt;new-file&gt;` writes the unmasked compose to a new 0600 file and prints only the path. `backup_stack.sh` uses that path, so backups hold the compose only. Do not call `portainer_curl .../stacks/&lt;id&gt;/file` directly. (workstation-kit#923, homelab-gitops#408)
-- During a deployment investigation, keep the [known stack-update failure modes](references/stack-updates.md) in mind. Use value-blind status for evidence.
+- Stack update responses echo `Env[].value` back in cleartext -- never print or denylist-filter a raw stack API response; allowlist the specific fields you need instead. See `references/stack-updates.md` for the confirmed incident and the fix baked into `update_stack.sh`.
+- Portainer does not carry forward a stack&#x27;s previously-set env vars on a stack-file update -- if the compose file references `${VAR}`, pass it explicitly via `update_stack.sh`&#x27;s `env-file` argument or it silently goes blank.
 - Distinguish clearly between:
   - Traefik/browser-facing TLS
   - backend service TLS
@@ -164,37 +78,21 @@ Shell auth bootstrap (`scripts/portainer_env.sh`), the setup pointer to the home
 ## Common tasks
 
 ### Inspect Portainer state
-Use the existing homelab-gitops safe `status` or names-only `env-audit` route.
-Sensitive raw stack/service/container reads are guarded even when called through
-an MCP. Endpoint metadata and the explicit safe proxy routes remain available.
+Use the auth script, then:
+- list endpoints
+- list stacks
+- inspect a stack
+- fetch a stack file
+- inspect swarm services
+- inspect container logs
 
-### Explain an application&#x27;s setup and tweak points
-Read-only recipe to resolve a display name to stacks, status, compose ownership and tweak points: `references/explain-app-setup.md`.
+### Update a stack
+Use the helper scripts as templates/tools:
+- `scripts/backup_stack.sh`
+- `scripts/update_stack.sh`
+- `scripts/inspect_service.sh`
 
-### Read-only release-readiness preflight
-Read-only multi-component release-readiness preflight (status, digests, health routes, acceptance rows): `references/release-readiness.md`.
-
-### Diagnose a successful redeploy that serves an old build
-A redeploy reported success but the old build is served: `references/diagnose-old-build.md`.
-
-### Diagnose backend authentication failures
-Backend 401s and auth-failure triage: `references/backend-auth.md`.
-
-### Diagnose a Portainer service-ownership 403
-Portainer service or stack ownership 403 diagnosis: `references/service-ownership-403.md`.
-
-### Migrate an existing application&#x27;s backend authentication
-Migrating an application&#x27;s backend authentication: `references/migrate-backend-auth.md`.
-
-### Stack changes
-
-Use [`portainer-deploy`](https://github.com/lancer1977/workstation-kit/blob/dev/skills/portainer-deploy/SKILL.md) for stack changes. For diagnosis, see
-`scripts/backup_stack.sh` for compose-only backups and
-`scripts/inspect_service.sh` for service inspection. The existing operator-run
-`scripts/exec_in_container.sh` usage is documented separately in
-[exec-in-container.md](references/exec-in-container.md). For an Env wipe or a
-lost service credential, follow the operator-run recipe in
-[secret-rotation.md](references/secret-rotation.md).
+Always fetch the current stack file first and keep a backup copy before applying changes.
 
 ### Diagnose Traefik-managed services
 Read:
@@ -210,9 +108,8 @@ Typical sequence:
 ## When to read references
 
 - For Portainer endpoint discovery and common curl patterns: `references/portainer-workflows.md`
-- For historical stack-update incidents (Env wipe and response leaks): `references/stack-updates.md`
-- For Traefik + Portainer troubleshooting: `references/traefik-debug.md`
-</pre>
+- For safe stack replacement/update flows: `references/stack-updates.md`
+- For Traefik + Portainer troubleshooting: `references/traefik-debug.md`</pre>
     </details>
   </section>
 
